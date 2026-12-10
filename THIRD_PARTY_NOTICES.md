@@ -1,6 +1,7 @@
 # Third-party notices
 
-Checked on 2026-11-03. Everything else in this repository is the author's own work (see `LICENSE`,
+Checked on 2026-12-10 (v1.2.0; the control-fixture and runtime-dependency rows were first checked 2026-11-03 and
+re-read for this release; the Node.js row is new). Everything else in this repository is the author's own work (see `LICENSE`,
 `LICENSE-DOCS`); the demo paper in `examples/fictional-paper/` is fictional and written for this kit.
 
 ## Control fixtures cut from an open-access paper (CC BY 4.0)
@@ -41,6 +42,11 @@ the author (presenter 「示範」, an invented GaN paper title) and is the auth
 | Chromium (downloaded by `python -m playwright install chromium`) | headless page measurement | the Chromium project's licences (mainly BSD-3-Clause; full list at `chrome://credits` in that browser) |
 | matplotlib 3 | the demo paper's figures (`make_paper.py`) | matplotlib licence (PSF-based) |
 | pytest 9 | paper-distill unit tests (K5b) | MIT |
+| Node.js 24 (a runtime, v24.22.1 on the maintainer's machine, 2026-12-10) | the walkthrough data check of `build.py selftest` (K3): `common/walkthrough.py` runs the player model in `node` | MIT (Node.js's own licence; its bundled components carry their own, listed in the Node.js distribution's LICENSE file, not re-read here) |
+
+The step-player files under `reference-impl/tools/carriers/common/vendor/step-player/` (`step-player.js`,
+`step-player-model.js`, `step-player.css`) are the author's own asset (an AssetVault component, copied in as the
+carrier's vendor files), not third-party code; they are covered by this repository's MIT licence (`LICENSE`).
 
 This repository's MIT code imports PyMuPDF; it does not include or modify it.
 

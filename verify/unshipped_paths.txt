@@ -70,3 +70,12 @@ ops/05-authority.md
 ops/environment.md
 references/PROJECTS.md
 tools/carriers/samples/built/sample.explainer.pptx
+# Added at v1.2.0: origin record folders and files that the shipped text cites as provenance (design records and outputs of the origin's
+# own rounds; not shipped). The AssetVault files the carrier notes cite (a component CONTRACT.md, consumers.py) live outside the origin
+# roots of this kit and are not shipped either.
+outputs/papersurvey-presentation-profiles-20261207/
+outputs/papersurvey-presentation-profiles-20261207/設計_呈現形式軸與survey層頁面_20261207.md
+outputs/fill-gate-narrow-viewport-20261115/
+outputs/page-fill-gate-speed-20261130/
+outputs/academic-eval-routing-20261124/
+outputs/html-width-void-diagnosis-2026-09-04.md

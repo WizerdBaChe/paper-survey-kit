@@ -81,7 +81,7 @@ sequenceDiagram
 
 - Windows 11、Python 3.12.7（實測環境）。其他 OS 未實測。
 - 套件：`pymupdf python-pptx pillow lxml jsonschema playwright matplotlib pytest`，再跑 `python -m playwright install chromium`。
-- 逐步說明區塊（`explainer/3` `walkthrough`）的資料檢查要用 Node.js（`node` 在 PATH 上）；沒有時 `build.py` 對含這種區塊的內容檔回報「需要 node」並停止，不蓋章。
+- 逐步說明區塊（`explainer/3` `walkthrough`）的資料檢查要用 Node.js（`node` 在 PATH 上）；沒有時 `build.py` 對含這種區塊的內容檔回報 `walkthrough: node is needed to check walkthrough data (the player model runs in node); install Node.js`（`common/walkthrough.py` 的原文）並停止，不蓋章。
 - `HK_HOST_TOML` 指向 `verify/host.toml`（或複製到 `~/.claude/adapt/host.toml`）；`PAPER_DISTILL_HOME` 指向論文庫。
 - `lab_deck.py --render`（用 PowerPoint 量版面，L10）需要 Windows + PowerPoint；不加 `--render` 也能產簡報。
 

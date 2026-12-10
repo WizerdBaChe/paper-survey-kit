@@ -5,7 +5,7 @@ Usage (from the repo root):  python -X utf8 verify/run_controls.py <new-scratch-
 <new-scratch-dir> must not exist or must be empty; reference-impl/ and the example run are copied
 there, mutated and deleted. Each two-sided control prints BOTH asserted values (correct vs mutant).
 Evidence rung: 0 (example controls, each two-sided with both asserted values printed).
-Needs: Python 3.12, PyMuPDF, python-pptx, Pillow, lxml, jsonschema, playwright + chromium, matplotlib, pytest.
+Needs: Python 3.12, PyMuPDF, python-pptx, Pillow, lxml, jsonschema, playwright + chromium, matplotlib, pytest, and Node.js (`node` on PATH; the walkthrough data check of K3).
 """
 from __future__ import annotations
 
@@ -82,6 +82,14 @@ def versions() -> str:
             out.append(f"{pkg} {version(pkg)}")
         except PackageNotFoundError:
             out.append(f"{pkg} absent")
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    try:
+        nv = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=20).stdout.strip() if node else ""
+    except (OSError, subprocess.SubprocessError):
+        nv = ""
+    out.append(f"node {nv}" if nv else "node absent")
     return ", ".join(out)
 
 

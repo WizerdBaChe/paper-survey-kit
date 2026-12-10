@@ -85,6 +85,8 @@ flowchart LR
   step changing the figure's state) with its player and a per-step screenshot check; `tools/carriers/HOSTS.md` is the
   contract for embedding a component in an existing site. The page-fill gate gains an `article-column` class and
   `paper-distill`'s figure-reading table gains device-measurement rows (EL spectra, TLM, band diagrams and others).
+- **The example run and the pictures were not regenerated:** `examples/` and the README images (apart from the gate
+  ranges in the pipeline picture) predate survey pages, presentation profiles and the walkthrough block, so they do not show them.
 - Earlier (v1.1.0): the two venue profiles (`--venue default|lab-meeting`), an author / inferred-group line, the
   relation layer (reads `rg.py`, **not part of this repo**; absent, it prints "No data in the research graph"),
   a cover that keeps nothing of a base deck's own cover (L13). Full list: [`CHANGELOG.md`](CHANGELOG.md).
