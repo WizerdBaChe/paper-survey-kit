@@ -114,7 +114,7 @@ class SampleDeck(unittest.TestCase):
         floor = 1 + 2 + n_sections + 3      # cover + guide + overview + sections + glossary + refs + colophon
         n = len(self.prs.slides)
         self.assertGreaterEqual(n, floor)
-        self.assertEqual(n, 11)              # golden sample: cover + guide + 4 sections (5 slides) + overview + glossary + refs + colophon - see CARRIER.md
+        self.assertEqual(n, 20)              # golden sample: cover + guide + 4 flow sections (5 slides) + walk (1 + 8 step slides) + overview + glossary + refs + colophon - see CARRIER.md
         again = self.tmp / "again.pptx"
         render.render(self.content, SAMPLE.parent, again)
         self.assertEqual(all_text(self.out), all_text(again), "same content must give the same slide texts")
@@ -165,10 +165,18 @@ class SampleDeck(unittest.TestCase):
     def test_each_block_type_produced_its_shape(self):
         prs, sample = self.prs, self.content
         want = {"para": ".para", "bullets": ".bullets", "steps": ".step1", "table": ".table", "figure": ".figure",
-                "callout": ".callout", "metrics": ".metric1", "quote": ".quote", "code": ".code"}
+                "callout": ".callout", "metrics": ".metric1", "quote": ".quote", "code": ".code", "walkthrough": None}
         seen = set()
         for sec in sample["sections"]:
             for bi, b in enumerate(sec["blocks"], 1):
+                if b["type"] == "walkthrough":     # one picture per step of every scenario, named <id>.<scenario>.<n>.figure
+                    n_steps = sum(len(sc["steps"]) for sc in b["data"]["scenarios"])
+                    pics = [sh for s in prs.slides for sh in s.shapes
+                            if sh.name.startswith(b["id"] + ".") and sh.name.endswith(".figure")]
+                    self.assertEqual(len(pics), n_steps)
+                    self.assertTrue(all(p.shape_type == MSO_SHAPE_TYPE.PICTURE for p in pics))
+                    seen.add(b["type"])
+                    continue
                 nm = f"{sec['id']}.{bi}{want[b['type']]}"
                 hits = shapes_named(prs, nm)
                 self.assertTrue(hits, f"block {sec['id']}.{bi} ({b['type']}) produced no shape named {nm}")

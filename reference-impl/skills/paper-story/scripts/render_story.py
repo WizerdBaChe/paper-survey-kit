@@ -58,6 +58,16 @@ Gates (severity by consumer — memory/gate-severity-by-consumer.md):
       a told story, not proof — the blind A/B read (round 4 record) is the instrument that judged the voice.
       Promotion trigger: a second run whose notes pass S20 is still called 生硬 by the user → replace the proxy, not tune it
   S18–S20 SKIP on schema < @5 runs that declare none of the fields, so accepted older runs stay quiet.
+  Round 10 (2026-12-07, user ruling, design 設計_呈現形式軸與survey層頁面_20261207.md §3 — schema @7, presentation profiles in
+      references/presentation-profiles.md, one per paper; every new gate SKIPs below @7, so accepted runs keep their output):
+  S21 WARN numbers: the Result cell's numbers are declared in onepage.numbers[] with the profile's number_conditions, each
+      printed in the Result cell (zh, and en when present) behind its evidence tag (E-kind → the profile's wording)
+  S22 WARN an author adjective (ultra-low, high-speed, significant, robust …) in the Conclusion cell with no number within 30
+      chars and no author-claim marker (作者稱 / Authors:)
+  S23 WARN slots (story mode, INV-P1/P2): every profile slot has a tile or a presentation.slots_missing row with a why; tiles
+      out of slot order carry a why
+  S3 also FAILs a numbers[] entry without a locator; S9 in story mode WARNs a missing onepage.script.relevance_line when
+      why_me.project is set (otherwise SKIP, as before)
   P1 FAIL pptx text gates (only with --pptx-from-story)
 Usage:
   python render_story.py --run <run_dir> [--fit-check] [--check-shell] [--presenter NAME] [--no-gates] [--pptx-from-story]
@@ -256,10 +266,14 @@ def s3_locators(story, G):
     for i, d in enumerate(story.get("drift", [])):
         if not LOCATOR_RE.search(d.get("locator", "") + " " + d.get("where", "")):
             bad.append(f"drift[{i}]")
+    nums = story.get("onepage", {}).get("numbers") or []   # story@7 (design G3): every Result number keeps where it is in the paper
+    for i, n in enumerate(nums):
+        if not LOCATOR_RE.search(str(n.get("locator", ""))):
+            bad.append(f"onepage.numbers[{i}]")
     if bad:
         G.add("S3", "FAIL", "no locator (p.N / Fig.N / §N / [inferred]) on: " + ", ".join(bad))
     else:
-        G.add("S3", "PASS", "axis, beats, chain backing and drift rows all carry locators")
+        G.add("S3", "PASS", "axis, beats, chain backing and drift rows all carry locators" + (f"; {len(nums)} Result numbers too" if nums else ""))
 
 
 def tile_files(f):
@@ -276,9 +290,159 @@ def onepage_fields(op):
     return "four" if (op or {}).get("fields") == "four" else "five"
 
 
-def table_rows(op):
-    """The (label, key) rows the one-page table prints — four or five per onepage.fields."""
-    return tuple(r for r in TABLE_ROWS if not (r[1] == "features" and onepage_fields(op) == "four"))
+def table_rows(op, profile=None, lang="en"):
+    """The (label, key) rows the one-page table prints — four or five per onepage.fields. story@7: the labels come from the
+    presentation profile (references/presentation-profiles.md; `device` = the lab's own five, B1); the keys never change."""
+    labels = (load_profiles().get(profile) or {}).get("labels") if profile else None
+    rows = tuple((labels[k][lang] if labels and k in labels else lab, k) for lab, k in TABLE_ROWS)
+    return tuple(r for r in rows if not (r[1] == "features" and onepage_fields(op) == "four"))
+
+
+# ---------------------------------------------------------------- presentation profiles (story@7, user ruling 2026-12-07)
+PROFILES_MD = SKILL_DIR / "references" / "presentation-profiles.md"
+_PROFILES = None
+
+
+def load_profiles():
+    """The profile registry: the one ```json block of references/presentation-profiles.md (its one machine home)."""
+    global _PROFILES
+    if _PROFILES is None:
+        m = re.search(r"```json\s*\n(.*?)\n```", PROFILES_MD.read_text(encoding="utf-8"), re.S)
+        _PROFILES = json.loads(m.group(1)) if m else {}
+    return _PROFILES
+
+
+def profile_of(story):
+    """(profile, declared). INV-P3: declared → it; undeclared @7 → generic; @6 → device (every @6 run was a device paper);
+    @5 and older → (None, False): no profile gate runs and lab_deck keeps its title guess."""
+    p = (story.get("presentation") or {}).get("profile")
+    if p:
+        return p, True
+    v = schema_ver(story)
+    return ("generic" if v >= 7 else "device" if v == 6 else None), False
+
+
+def evidence_tag(profile, kind, lang="zh"):
+    return ((load_profiles().get(profile) or {}).get("evidence_tags", {}).get(kind) or {}).get(lang, f"[{kind}]")
+
+
+def number_text(n, profile, lang="zh"):
+    """One onepage.numbers[] entry as printed: evidence tag + value + unit (+ conditions in brackets)."""
+    cond = "; ".join(f"{v}" for v in (n.get("conditions") or {}).values() if v)
+    val, unit = str(n.get("value", "")), (n.get("unit") or "").strip()
+    # a value that already spells its unit ("70 nm (1 dB)") is not given it twice (witness 2026-12-07: "70 nm (1 dB) nm")
+    tail = f" {unit}" if unit and not re.search(r"(?<![A-Za-zµ])" + re.escape(unit) + r"(?![A-Za-z])", val) else ""
+    return f"{evidence_tag(profile, n.get('kind', ''), lang)} {val}{tail}" + (f" ({cond})" if cond else "")
+
+
+AUTHOR_MARK = re.compile(r"作者稱|作者宣稱|作者自稱|作者說|Authors?\s*:|authors?\s+(?:claim|report|state)s?|\(authors?\)", re.I)
+# design G8: author adjectives that need a number or an author-claim marker beside them (S22). Domain-free list.
+ADJ_RE = re.compile(r"ultra[- ]?low|ultra[- ]?high|high[- ]speed|significant(?:ly)?|robust|state[- ]of[- ]the[- ]art|record[- ]?(?:high|low|breaking)?|"
+                    r"superior|excellent|remarkabl[ey]|unprecedented|outstanding|超低|超高|高速|顯著|優異|創紀錄|穩健|卓越|前所未有", re.I)
+
+
+def s21_numbers(story, G):
+    """S21 (story@7, design G1/G2, WARN): the Result cell's numbers are declared in onepage.numbers[] with the conditions the
+    profile requires, and each declared number is printed in the Result cell behind its evidence tag (E-kind → the profile's
+    wording, never a hard-coded 模擬／實驗). WARN: the cell is the author's text and a tag written in other words cannot be
+    determined. SKIP below @7."""
+    if schema_ver(story) < 7:
+        G.add("S21", "SKIP", f"schema @{schema_ver(story)} < @7 — numbers with conditions and evidence tags apply from story@7")
+        return
+    prof, _ = profile_of(story)
+    P = load_profiles().get(prof) or {}
+    op = story.get("onepage", {})
+    nums = op.get("numbers") or []
+    res = op.get("table", {}).get("result", "")
+    res_en = ((story.get("en") or {}).get("table") or {}).get("result", "")
+    probs = []
+    if not nums:
+        if NUM_TOKEN.search(res):
+            probs.append("the Result cell carries numbers but onepage.numbers[] declares none (value, conditions, kind, locator)")
+    for i, n in enumerate(nums):
+        miss = [c for c in P.get("number_conditions", []) if not str((n.get("conditions") or {}).get(c, "")).strip()]
+        if miss:
+            probs.append(f"numbers[{i}] {n.get('value')}{n.get('unit', '')}: missing condition(s) {miss} (profile {prof})")
+        val = str(n.get("value", ""))
+        for cell, lang in ((res, "zh"), (res_en, "en")):
+            if not cell or val not in cell:
+                if lang == "zh" and val:
+                    probs.append(f"numbers[{i}] {val} is not printed in the Result cell")
+                continue
+            tag = evidence_tag(prof, n.get("kind", ""), lang)
+            clause = next((c for c in re.split(r"[;；。]|(?<=\.)\s", cell) if val in c), cell)
+            if tag not in clause:
+                probs.append(f"numbers[{i}] {val} printed without its evidence tag {tag} ({lang} Result cell)")
+    if probs:
+        G.add("S21", "WARN", "; ".join(probs[:6]))
+    else:
+        G.add("S21", "PASS", f"{len(nums)} Result numbers declared with the {prof} profile's conditions {P.get('number_conditions', [])} and printed behind their evidence tags")
+
+
+NUM_TOKEN = re.compile(r"(?<![A-Za-z])\d+(?:\.\d+)?")
+
+
+def s22_adjectives(story, G):
+    """S22 (story@7, design G8, WARN): an author adjective in the Conclusion cell (ultra-low, high-speed, significant…) has a
+    number within 30 characters after it or an author-claim marker in its clause. SKIP below @7."""
+    if schema_ver(story) < 7:
+        G.add("S22", "SKIP", f"schema @{schema_ver(story)} < @7")
+        return
+    cells = [("zh", story.get("onepage", {}).get("table", {}).get("conclusion", "")),
+             ("en", ((story.get("en") or {}).get("table") or {}).get("conclusion", ""))]
+    bare = []
+    for lang, cell in cells:
+        for m in ADJ_RE.finditer(cell or ""):
+            after = cell[m.end():m.end() + 30]
+            clause = next((c for c in re.split(r"[;；。|]|(?<=\.)\s", cell) if m.group(0) in c), cell)
+            if not NUM_TOKEN.search(after) and not AUTHOR_MARK.search(clause):
+                bare.append(f"{lang}:{m.group(0)}")
+    if bare:
+        G.add("S22", "WARN", f"author adjectives in the Conclusion cell with no number within 30 chars and no author-claim marker: {bare[:6]} — give the number or mark it 作者稱 / Authors:")
+    else:
+        G.add("S22", "PASS", "every author adjective in the Conclusion cell carries a number or an author-claim marker")
+
+
+def s23_slots(story, G):
+    """S23 (story@7, INV-P1/P2, WARN): every slot of the profile has a tile (a step in the slot's set) OR a slots_missing row
+    with a why — a missing slot is declared, never filled; a slots_missing row naming a slot the profile lacks, or a slot both
+    filled and declared missing, is reported; tiles out of slot order need a why. Story mode only; SKIP below @7."""
+    if schema_ver(story) < 7:
+        G.add("S23", "SKIP", f"schema @{schema_ver(story)} < @7 — presentation profiles apply from story@7")
+        return
+    if story.get("run", {}).get("mode", "deep") != "story":
+        G.add("S23", "SKIP", "deep mode — profile slots are a story-mode tile rule")
+        return
+    prof, declared = profile_of(story)
+    slots = (load_profiles().get(prof) or {}).get("slots", [])
+    figs = story.get("onepage", {}).get("figures", [])
+    steps = [f.get("step") for f in figs]
+    miss = {m.get("slot"): m.get("why", "") for m in (story.get("presentation") or {}).get("slots_missing", [])}
+    names = [s["slot"] for s in slots]
+    probs = []
+    for s in slots:
+        has = any(st in s["steps"] for st in steps)
+        if not has and not str(miss.get(s["slot"], "")).strip():
+            probs.append(f"slot '{s['slot']}' has no tile ({'|'.join(s['steps'])}) and no slots_missing row with a why")
+        if has and s["slot"] in miss:
+            probs.append(f"slot '{s['slot']}' is filled AND declared missing")
+    unknown = [k for k in miss if k not in names]
+    if unknown:
+        probs.append(f"slots_missing names slot(s) the {prof} profile lacks: {unknown}")
+    rank = {st: i for i, s in enumerate(slots) for st in s["steps"]}
+    last = -1
+    for f in figs:
+        r = rank.get(f.get("step"))
+        if r is None:
+            continue
+        if r < last and not str(f.get("why", "")).strip():
+            probs.append(f"tile '{f.get('caption', '')[:24]}' is out of the {prof} slot order without a why (INV-P2)")
+        last = max(last, r)
+    tag = f"profile {prof}" + ("" if declared else " (undeclared → default, INV-P3)")
+    if probs:
+        G.add("S23", "WARN", f"{tag}: " + "; ".join(probs[:6]))
+    else:
+        G.add("S23", "PASS", f"{tag}: {len(names)} slots each filled or declared missing" + (f" ({', '.join(miss)} missing, with why)" if miss else ""))
 
 
 def story_mode_tiles(story):
@@ -349,7 +513,11 @@ def s4_onepage(story, run_dir, G):
 
 
 STEP_ORDER = ("context", "series", "trend", "mechanism")
-STEP_ZH = {"context": "情境", "series": "原始系列", "trend": "萃取趨勢", "mechanism": "機制", "side-evidence": "重點旁證"}
+STEP_ZH = {"context": "情境", "series": "原始系列", "trend": "萃取趨勢", "mechanism": "機制", "side-evidence": "重點旁證",
+           # story@7 profile steps (references/presentation-profiles.md)
+           "background": "背景", "taxonomy": "分類軸", "family": "家族", "comparison": "比較", "argument": "論證步驟",
+           "question": "研究問題", "data": "資料", "model": "方法／模型", "finding": "發現", "interpretation": "詮釋",
+           "task": "任務", "architecture": "架構", "evaluation": "評估", "ablation": "消融"}
 
 
 def s4d_tiles(story, G):
@@ -371,7 +539,9 @@ def s4d_tiles(story, G):
     if tabs:
         probs.append(f"results table used as a tile: {tabs} — table numbers go into the Result cell, not a tile (user ruling 2026-11-03 G1)")
     if nostep:
-        probs.append(f"tile without a step (context|series|trend|mechanism|side-evidence): {nostep}")
+        prof, _ = profile_of(story)
+        steps = (load_profiles().get(prof) or {}).get("steps") or ["context", "series", "trend", "mechanism", "side-evidence"]
+        probs.append(f"tile without a step ({'|'.join(steps)}, profile {prof}): {nostep}")
     if probs:
         G.add("S4d", "WARN", "; ".join(probs))
     else:
@@ -742,6 +912,22 @@ def s9_talk(story, G, shown=None):
         G.add("S9", "WARN", "; ".join(probs) + " (talk-conventions.md)")
     else:
         G.add("S9", "PASS", "talk carries the lab's opening formula, outline sentence and closing synthesis")
+
+
+def s9_relevance(story, G):
+    """S9 for a run without a talk (story mode). story@7 (design G7): when the run names a project (why_me.project), the page's
+    spoken walk ends with onepage.script.relevance_line — what this paper means for the project (WARN). Otherwise SKIP, as
+    before @7."""
+    mode = story.get("run", {}).get("mode", "deep")
+    proj = str((story.get("why_me") or {}).get("project", "")).strip()
+    if schema_ver(story) < 7 or not proj:
+        G.add("S9", "SKIP", f"no talk in story.json — mode {mode}: talk conventions not applicable" + ("" if proj or schema_ver(story) < 7 else "; no why_me.project, so no relevance line asked"))
+        return
+    rl = str(((story.get("onepage") or {}).get("script") or {}).get("relevance_line", "")).strip()
+    if rl:
+        G.add("S9", "PASS", f"story mode with project {proj!r}: the page ends on its relevance line")
+    else:
+        G.add("S9", "WARN", f"story mode with project {proj!r}: onepage.script.relevance_line missing — the page's last sentence says what this paper means for the project (design G7)")
 
 
 # ---------------------------------------------------------------- source-anchored gates (ruling 2026-09-03: 看錯／漏看 = 亂掰)
@@ -1145,7 +1331,7 @@ def build_onepage_html(story, run_dir, presenter):
     fig_html = "".join(
         f'<figure class="fig" style="padding:6px 6px 4px;">{tile_imgs(f)}'
         f'<figcaption>{esc(f.get("caption",""))}{(" · " + esc(f["locator"])) if f.get("locator") else ""}</figcaption></figure>' for f in figs)
-    tbl = "".join(f"<tr><td><b>{esc(k)}</b></td><td>{esc(op['table'][kk])}</td></tr>" for k, kk in table_rows(op))
+    tbl = "".join(f"<tr><td><b>{esc(k)}</b></td><td>{esc(op['table'][kk])}</td></tr>" for k, kk in table_rows(op, profile_of(story)[0]))
     eyebrow = " · ".join(x for x in ["paper-story · 論文一頁 · 練習・複習用（正式簡報＝實驗室範本英文版）", presenter or story["run"].get("presenter", ""), story["run"].get("created", "")[:10]] if x)
     p1 = f"""
 <!-- SLIDE 1: 【論文一頁】 the lab's one-page format + ONE Keypoint strip -->
@@ -1431,6 +1617,12 @@ def story_script_parts(story):
         tiles.append((f"({chr(97 + k)}) {f.get('caption', '')}" + (f"（{step}）" if step else ""), [("說", f["notes"])]))
     if tiles:
         ex += [("head", "逐格走圖：先說座標，再說看到什麼，最後說代表什麼"), ("steps", tiles)]
+    if sc.get("relevance_line"):   # story@7 (design G7): the page's last sentence, after the tiles (profile script_order)
+        ex.append(("labelled", "對我們的意義", sc["relevance_line"]))
+    nums = op.get("numbers") or []
+    if nums:   # design G3: each Result number with its condition and where it is in the paper — notes, never the slide
+        prof = profile_of(story)[0]
+        ex.append(("labelled", "數字出處", "；".join(f"{number_text(n, prof)} — {n.get('locator', '')}" for n in nums)))
     return ex
 
 
@@ -1715,10 +1907,11 @@ def render(run_dir: Path, do_pptx, do_fit, check_shell, presenter, gates_on=True
             if has_talk:
                 s9_talk(story, G, shown)
             else:
-                G.add("S9", "SKIP", f"no talk in story.json — mode {mode}: talk conventions not applicable")
+                s9_relevance(story, G)
             s4b_conclusion(story, G); s4c_figure_kinds(story, G); s10_quotes(story, run_dir, G); st_json = s11_coverage(story, run_dir, G); s12_anomalies(story, st_json, G)
             s13_drift_checklist(story, G); s14_stray_script(story, G); s15_bindings(story, G); s16_description(story, G); s17_layers_questions(story, G)
             s18_brief(story, G); s19_figure_reading(story, G); s20_flow(story, G)
+            s21_numbers(story, G); s22_adjectives(story, G); s23_slots(story, G)
             if check_shell:
                 s8_shell(G)
             if do_fit and written:
@@ -1799,10 +1992,11 @@ def selftest(keep):
             if "talk" in st:
                 s9_talk(st, G)
             else:
-                G.add("S9", "SKIP", "no talk (story mode)")
+                s9_relevance(st, G)
             s4b_conclusion(st, G); s4c_figure_kinds(st, G); s10_quotes(st, d, G); stj = s11_coverage(st, d, G); s12_anomalies(st, stj, G)
             s13_drift_checklist(st, G); s14_stray_script(st, G); s15_bindings(st, G); s16_description(st, G); s17_layers_questions(st, G)
             s18_brief(st, G); s19_figure_reading(st, G); s20_flow(st, G)
+            s21_numbers(st, G); s22_adjectives(st, G); s23_slots(st, G)
         got = {g: s for g, s, _ in G.rows}; msgs = {g: m for g, _, m in G.rows}
         hit = got.get(gate) == expect and (needle is None or needle in msgs.get(gate, ""))
         results.append((name, gate, expect, got.get(gate, "absent") + ("" if hit else "  [" + msgs.get(gate, "no row")[:100] + "]"), hit))
@@ -1989,6 +2183,84 @@ def selftest(keep):
     case("s1-five-needs-features", lambda s, d: s["onepage"]["table"].pop("features"), "S1", "FAIL")
     case("s4-four-fields-features-present", lambda s, d: s["onepage"].update({"fields": "four"}), "S4", "WARN", "Features row is not printed")
     case("s1-v5-fields-bad-enum", lambda s, d: s["onepage"].update({"fields": "six"}), "S1", "FAIL")
+    # 2026-12-07 story@7 (user ruling, design §3): presentation profiles, numbers with conditions, slots declared missing — two-sided
+    STEPS7 = {"device": ("context", "series", "trend"), "review": ("background", "taxonomy", "family"), "generic": ("argument", "argument", "argument")}
+    MISS7 = {"device": [{"slot": "mechanism", "why": "本文只報趨勢，沒有機制示意圖"}], "review": [{"slot": "comparison", "why": "比較只在文字表，不畫圖"}], "generic": []}
+
+    def _story7(prof, declare=True):
+        def f(s, d):
+            _story6(s, d)
+            s["schema"] = "paper-story/story@7"
+            if declare:
+                s["presentation"] = {"profile": prof, "slots_missing": [dict(m) for m in MISS7[prof]]}
+            for fig, step in zip(s["onepage"]["figures"], STEPS7[prof]):
+                fig["step"] = step
+            s["onepage"]["table"]["result"] = "動態導通電阻上升降為 [實驗] 0.83 倍（應力 600 V、150 °C）。"
+            s["onepage"]["numbers"] = [{"value": "0.83", "unit": "×", "conditions": {"operating_point": "600 V stress, 150 °C", "size": "trench 2 µm"},
+                                        "kind": "E1", "locator": "Fig. 3, p.5"}]
+            s["onepage"]["table"]["conclusion"] = "作者稱側壁鈍化可行。深讀判定：機制只有 C-V 推論。"
+            s.setdefault("en", {}).setdefault("table", {})
+            s["en"]["table"]["result"] = "Dynamic Ron rise fell to [exp] 0.83× (600 V, 150 °C)."
+            s["en"]["table"]["conclusion"] = "Authors: sidewall passivation is viable."
+        return f
+
+    def on7(prof, fn=lambda s, d: None, declare=True):
+        return lambda s, d: (_story7(prof, declare)(s, d), fn(s, d))
+    for prof in ("device", "review", "generic"):   # a new @7 fixture per live profile validates (PS-PROF-01 acceptance)
+        case(f"s1-v7-{prof}-good", on7(prof), "S1", "PASS")
+        case(f"s23-v7-{prof}-good", on7(prof), "S23", "PASS")
+    case("s21-v7-good", on7("device"), "S21", "PASS", "printed behind their evidence tags")
+    case("s22-v7-good", on7("device"), "S22", "PASS")
+    case("s1-v7-step-of-other-profile", on7("review", lambda s, d: s["onepage"]["figures"][0].update({"step": "series"})), "S1", "FAIL")
+    case("s1-v6-profile-step-rejected", on6(lambda s, d: s["onepage"]["figures"][0].update({"step": "argument"})), "S1", "FAIL")   # B5: @6 keeps the device set
+    case("s1-v7-undeclared-is-generic", on7("generic", declare=False), "S1", "PASS")
+    case("s1-v7-undeclared-rejects-device-step", on7("device", declare=False), "S1", "FAIL")   # INV-P3: undeclared @7 = generic
+    case("s23-slot-undeclared", on7("device", lambda s, d: s["presentation"].update({"slots_missing": []})), "S23", "WARN", "slot 'mechanism' has no tile")
+    case("s23-slot-missing-without-why", on7("device", lambda s, d: s["presentation"].update({"slots_missing": [{"slot": "mechanism", "why": " "}]})), "S23", "WARN", "no slots_missing row with a why")
+    case("s23-unknown-slot", on7("device", lambda s, d: s["presentation"]["slots_missing"].append({"slot": "ablation", "why": "x"})), "S23", "WARN", "lacks")
+    case("s23-filled-and-missing", on7("device", lambda s, d: s["presentation"]["slots_missing"].append({"slot": "structure", "why": "x"})), "S23", "WARN", "filled AND declared missing")
+    case("s23-out-of-order-no-why", on7("device", lambda s, d: (s["onepage"]["figures"].reverse(), [f.pop("why", None) for f in s["onepage"]["figures"]])), "S23", "WARN", "out of the device slot order")
+    case("s23-out-of-order-with-why", on7("device", lambda s, d: s["onepage"]["figures"].reverse()), "S23", "PASS")
+    case("s21-missing-condition", on7("device", lambda s, d: s["onepage"]["numbers"][0]["conditions"].pop("size")), "S21", "WARN", "missing condition(s) ['size']")
+    case("s21-generic-needs-no-condition", on7("generic", lambda s, d: (s["onepage"]["numbers"][0].pop("conditions"),
+                                                                         s["onepage"]["table"].update({"result": "上升降為 [E1] 0.83 倍。"}),
+                                                                         s["en"]["table"].update({"result": "fell to [E1] 0.83×."}))), "S21", "PASS")
+    case("s21-no-tag-zh", on7("device", lambda s, d: s["onepage"]["table"].update({"result": "動態導通電阻上升降為 0.83 倍。"})), "S21", "WARN", "without its evidence tag [實驗] (zh")
+    case("s21-wrong-kind-tag", on7("device", lambda s, d: s["onepage"]["numbers"][0].update({"kind": "E3"})), "S21", "WARN", "[模擬]")
+    case("s21-undeclared-numbers", on7("device", lambda s, d: s["onepage"].pop("numbers")), "S21", "WARN", "declares none")
+    case("s21-not-printed", on7("device", lambda s, d: s["onepage"]["numbers"][0].update({"value": "0.91"})), "S21", "WARN", "not printed in the Result cell")
+    case("s21-skip-v6", on6(lambda s, d: None), "S21", "SKIP")
+    case("s3-number-no-locator", on7("device", lambda s, d: s["onepage"]["numbers"][0].update({"locator": "somewhere"})), "S3", "FAIL", "onepage.numbers[0]")
+    case("s3-number-locator-ok", on7("device"), "S3", "PASS", "1 Result numbers")
+    case("s22-bare-adjective", on7("device", lambda s, d: s["en"]["table"].update({"conclusion": "Ultra-low loss and robust passivation."})), "S22", "WARN", "en:Ultra-low")
+    case("s22-adjective-with-number", on7("device", lambda s, d: s["en"]["table"].update({"conclusion": "Ultra-low loss of 0.1 dB/cm."})), "S22", "PASS")
+    case("s9-relevance-missing", on7("device", lambda s, d: s.setdefault("why_me", {}).update({"project": "TI modulator"})), "S9", "WARN", "relevance_line missing")
+    case("s9-relevance-present", on7("device", lambda s, d: (s.setdefault("why_me", {}).update({"project": "TI modulator"}),
+                                                             s["onepage"]["script"].update({"relevance_line": "這篇的鈍化條件可直接對照我們的側壁製程。"}))), "S9", "PASS")
+    case("s9-no-project-skip", on7("device", lambda s, d: s.setdefault("why_me", {}).pop("project", None)), "S9", "SKIP")
+    # profile registry ↔ schema (one machine home: references/presentation-profiles.md)
+    sch7 = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    P_ = load_profiles()
+    union = set(sch7["properties"]["onepage"]["properties"]["figures"]["items"]["properties"]["step"]["enum"])
+    per = {}
+    for blk in sch7["allOf"]:
+        c = blk.get("if", {}).get("properties", {}).get("presentation", {}).get("properties", {}).get("profile", {}).get("const")
+        if c:
+            per[c] = blk["then"]["properties"]["onepage"]["properties"]["figures"]["items"]["properties"]["step"]["enum"]
+    prof_enum = sch7["properties"]["presentation"]["properties"]["profile"]["enum"]
+    in_sync = lambda R: (union == {st for p in R.values() for st in p["steps"]} and set(per) == set(R) == set(prof_enum)
+                         and all(per[k] == R[k]["steps"] for k in R) and R["device"]["steps"] == ["context", "series", "trend", "mechanism", "side-evidence"]
+                         and all(st in R[k]["steps"] for k in R for s_ in R[k]["slots"] for st in s_["steps"]))
+    drifted = json.loads(json.dumps(P_)); drifted["review"]["steps"].append("survey-table")   # positive control: a registry edit the schema lacks
+    sync, ctrl = in_sync(P_), in_sync(drifted)
+    results.append(("profiles-in-sync", "S23", "registry == schema enums; a drifted registry is caught",
+                    f"real={sync} / drifted={ctrl}" if sync and not ctrl else f"OUT OF SYNC real={sync} drifted={ctrl} {sorted(union)} {per}", sync and not ctrl))
+    lab_ok = [l for l, _ in table_rows({}, "device")] == [l for l, _ in TABLE_ROWS] and [l for l, _ in table_rows({}, "empirical-data")][0] == "Question"
+    results.append(("profile-labels", "B1", "device = the lab's five; empirical-data relabels", "as expected" if lab_ok else "MISMATCH", lab_ok))
+    nt_dup, nt_plain = number_text({"value": "70 nm (1 dB)", "unit": "nm", "kind": "E1"}, "device"), number_text({"value": "4.5", "unit": "dB", "kind": "E1"}, "device")
+    nt_ok = "nm (1 dB) nm" not in nt_dup and nt_dup.endswith("70 nm (1 dB)") and nt_plain.endswith("4.5 dB")
+    results.append(("number-unit-once", "S21", "a value that spells its unit is not given it twice; a bare value gets its unit",
+                    f"{nt_dup!r} / {nt_plain!r}", nt_ok))
     # the products: four/five rows, the 口述稿 section, S9 reads the section, no talk-script.md
     import contextlib
     import io

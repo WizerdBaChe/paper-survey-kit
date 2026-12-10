@@ -24,9 +24,10 @@
     "paper-story/story@3",
     "paper-story/story@4",
     "paper-story/story@5",
-    "paper-story/story@6"
+    "paper-story/story@6",
+    "paper-story/story@7"
    ],
-   "description": "@2 (2026-09-03): drift rows carry quote; quotes checked against source/paper.txt (S10); coverage.skipped honoured (S11). @3 (2026-09-03, co-upgrade round 1): drift[].kind from the narrative-axis.md §4 tell list + coverage.drift_checklist {kind: found|none} (S13); onepage.figures[].kind evidence|schematic|motivation — the one-page carries evidence figures only (S4c). Round-2 optional additions (2026-09-03, id unchanged): quote_source, coverage.checklist_provenance, logic.reused_from; Cover highlights ≤ 6. @4 (2026-09-04, user finding: the slogan alone was unreadable — its role nouns had no referent): logic.keypoint is the SLOGAN (not over-abstract), logic.keypoint_description is the 讀書心得終極詮釋, logic.bindings[] binds every role of the slogan to the paper's referent (S15), chain[].in_this_paper carries the concrete event sentence per step (S2); onepage.keypoint_box is gone (the strip prints the slogan verbatim); optional logic.patterns / logic.relations feed the library's KEYPOINTS index. @5 (2026-09-14, round 4 — the advisor's emphasis + the user's 「講稿生硬」 finding, three reference decks): brief {problem, approach, differs, conversation, methods[], verdicts[]} answers up front why read / every method / did it work / how judged (S18); deck.pages[] carry asks / bridge / takeaway / beat and figure_read {look, see, against, means} on figure pages, no_figure on content pages without one (S19); talk.story_arc {spine, craft[]} is how the paper tells its story (S20); notes open with their bridge and never recite a highlight (S20). @6 (user ruling 2026-11-03, the senior's ten-paper deck + a 3-paper blind test; @5 stays valid, readers accept both): onepage.figures[] are TILES grouped by argument step (step context|series|trend|mechanism|side-evidence, files[] for a multi-panel tile, why, necessity on a side-evidence tile, figure_read, notes) — story mode 3–4 tiles plus at most one side-evidence tile, deep mode keeps 3–6 (S4, S4d); onepage.fields four|five (default five) makes the Features cell optional; onepage.script {source_line, purpose_line} is the story-mode spoken walk. Behaviour of the new fields is only gated on @6 runs"
+   "description": "@7 (user ruling 2026-12-07, design 設計_呈現形式軸與survey層頁面_20261207.md §3; @5/@6 stay valid): presentation {profile, slots_missing[]} — the paper's presentation profile from references/presentation-profiles.md sets the tile steps, table labels, number conditions and evidence tags (undeclared on @7 = generic, on @6 = device); onepage.numbers[] {value, unit, conditions, kind E1–E4, locator} are the Result cell's numbers with their conditions and evidence kind (S21, S3); onepage.script.relevance_line is the page's last spoken line on what it means for the project (S9); tile relabeled marks a crop whose panels were re-lettered. @2 (2026-09-03): drift rows carry quote; quotes checked against source/paper.txt (S10); coverage.skipped honoured (S11). @3 (2026-09-03, co-upgrade round 1): drift[].kind from the narrative-axis.md §4 tell list + coverage.drift_checklist {kind: found|none} (S13); onepage.figures[].kind evidence|schematic|motivation — the one-page carries evidence figures only (S4c). Round-2 optional additions (2026-09-03, id unchanged): quote_source, coverage.checklist_provenance, logic.reused_from; Cover highlights ≤ 6. @4 (2026-09-04, user finding: the slogan alone was unreadable — its role nouns had no referent): logic.keypoint is the SLOGAN (not over-abstract), logic.keypoint_description is the 讀書心得終極詮釋, logic.bindings[] binds every role of the slogan to the paper's referent (S15), chain[].in_this_paper carries the concrete event sentence per step (S2); onepage.keypoint_box is gone (the strip prints the slogan verbatim); optional logic.patterns / logic.relations feed the library's KEYPOINTS index. @5 (2026-09-14, round 4 — the advisor's emphasis + the user's 「講稿生硬」 finding, three reference decks): brief {problem, approach, differs, conversation, methods[], verdicts[]} answers up front why read / every method / did it work / how judged (S18); deck.pages[] carry asks / bridge / takeaway / beat and figure_read {look, see, against, means} on figure pages, no_figure on content pages without one (S19); talk.story_arc {spine, craft[]} is how the paper tells its story (S20); notes open with their bridge and never recite a highlight (S20). @6 (user ruling 2026-11-03, the senior's ten-paper deck + a 3-paper blind test; @5 stays valid, readers accept both): onepage.figures[] are TILES grouped by argument step (step context|series|trend|mechanism|side-evidence, files[] for a multi-panel tile, why, necessity on a side-evidence tile, figure_read, notes) — story mode 3–4 tiles plus at most one side-evidence tile, deep mode keeps 3–6 (S4, S4d); onepage.fields four|five (default five) makes the Features cell optional; onepage.script {source_line, purpose_line} is the story-mode spoken walk. Behaviour of the new fields is only gated on @6 runs"
   },
   "run": {
    "type": "object",
@@ -617,6 +618,27 @@
     }
    }
   },
+  "presentation": {
+   "type": "object",
+   "description": "@7 (user ruling 2026-12-07, INV-P1..P4): the paper's presentation profile, declared per paper after the N2 axis (references/presentation-profiles.md). slots_missing[] declares a profile slot this paper does not have, with why — a missing slot is declared, never filled with another figure (S23)",
+   "required": ["profile"],
+   "properties": {
+    "profile": {
+     "enum": ["device", "review", "generic", "empirical-data", "ml-pipeline"]
+    },
+    "slots_missing": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": ["slot", "why"],
+      "properties": {
+       "slot": {"type": "string", "minLength": 1},
+       "why": {"type": "string", "minLength": 1}
+      }
+     }
+    }
+   }
+  },
   "onepage": {
    "type": "object",
    "required": [
@@ -656,6 +678,27 @@
        "type": "string",
        "minLength": 1,
        "description": "one sentence: what the paper set out to study (主要是探討 …)"
+      },
+      "relevance_line": {
+       "type": "string",
+       "minLength": 1,
+       "description": "@7 (design G7): the page's last spoken sentence — what this paper means for our project; S9 WARNs when why_me.project is set and this is missing"
+      }
+     }
+    },
+    "numbers": {
+     "type": "array",
+     "description": "@7 (design G2/G3): the Result cell's numbers, each with the conditions its profile requires (number_conditions), its evidence kind (E1 raw data, E2 aggregate, E3 inference/simulation/model, E4 external — paper-distill claim-audit.md) and where it is in the paper. The locator goes to the speaker notes, never the slide. S21 checks tags and conditions, S3 the locators",
+     "items": {
+      "type": "object",
+      "required": ["value", "kind", "locator"],
+      "properties": {
+       "value": {"type": ["string", "number"]},
+       "unit": {"type": "string"},
+       "conditions": {"type": "object", "additionalProperties": {"type": "string"}},
+       "kind": {"enum": ["E1", "E2", "E3", "E4"]},
+       "locator": {"type": "string"},
+       "note": {"type": "string"}
       }
      }
     },
@@ -730,9 +773,13 @@
         },
         "description": "@6 (user ruling 2026-11-03 G1): every image of ONE tile in reading order; a series' sub-panels go into one tile"
        },
+       "relabeled": {
+        "type": "boolean",
+        "description": "@7 (design G6): the crop's sub-panel letters were re-lettered and inset numbers written outside the figure — a manual delivery check, no gate"
+       },
        "step": {
-        "enum": ["context", "series", "trend", "mechanism", "side-evidence"],
-        "description": "@6: the argument step this tile carries — context (process flow / structure), series (raw series across the knob), trend (extracted parameter vs the knob, fits), mechanism (explanatory schematic), side-evidence (not the argument's focus but a necessary condition of the claim or usable as argument evidence; user wording 2026-11-03: 重點旁證 … 還是可以加入圖片). S4d WARNs when a tile has no step"
+        "enum": ["context", "series", "trend", "mechanism", "side-evidence", "background", "taxonomy", "family", "comparison", "argument", "question", "data", "model", "finding", "interpretation", "task", "architecture", "evaluation", "ablation"],
+        "description": "@7: the union of every profile's steps (references/presentation-profiles.md); the allOf block restricts a run to its profile's set (@6 and older = device). @6: the argument step this tile carries — context (process flow / structure), series (raw series across the knob), trend (extracted parameter vs the knob, fits), mechanism (explanatory schematic), side-evidence (not the argument's focus but a necessary condition of the claim or usable as argument evidence; user wording 2026-11-03: 重點旁證 … 還是可以加入圖片). S4d WARNs when a tile has no step"
        },
        "why": {
         "type": "string",
@@ -1181,7 +1228,7 @@
    "if": {
     "properties": {
      "schema": {
-      "enum": ["paper-story/story@5", "paper-story/story@6"]
+      "enum": ["paper-story/story@5", "paper-story/story@6", "paper-story/story@7"]
      },
      "run": {
       "properties": {
@@ -1210,7 +1257,7 @@
    "if": {
     "properties": {
      "schema": {
-      "enum": ["paper-story/story@4", "paper-story/story@5", "paper-story/story@6"]
+      "enum": ["paper-story/story@4", "paper-story/story@5", "paper-story/story@6", "paper-story/story@7"]
      }
     }
    },
@@ -1317,6 +1364,21 @@
      "talk"
     ]
    }
-  }
+  },
+  {"$comment": "@7 tile steps per presentation profile (references/presentation-profiles.md; selftest profiles-in-sync). Before @7 = device; @7 undeclared = generic",
+   "if": {"not": {"properties": {"schema": {"const": "paper-story/story@7"}}, "required": ["schema"]}},
+   "then": {"properties": {"onepage": {"properties": {"figures": {"items": {"properties": {"step": {"enum": ["context", "series", "trend", "mechanism", "side-evidence"]}}}}}}}}},
+  {"if": {"properties": {"schema": {"const": "paper-story/story@7"}}, "required": ["schema"], "not": {"required": ["presentation"]}},
+   "then": {"properties": {"onepage": {"properties": {"figures": {"items": {"properties": {"step": {"enum": ["argument", "side-evidence"]}}}}}}}}},
+  {"if": {"required": ["presentation"], "properties": {"presentation": {"properties": {"profile": {"const": "device"}}}}},
+   "then": {"properties": {"onepage": {"properties": {"figures": {"items": {"properties": {"step": {"enum": ["context", "series", "trend", "mechanism", "side-evidence"]}}}}}}}}},
+  {"if": {"required": ["presentation"], "properties": {"presentation": {"properties": {"profile": {"const": "review"}}}}},
+   "then": {"properties": {"onepage": {"properties": {"figures": {"items": {"properties": {"step": {"enum": ["background", "taxonomy", "family", "comparison", "side-evidence"]}}}}}}}}},
+  {"if": {"required": ["presentation"], "properties": {"presentation": {"properties": {"profile": {"const": "generic"}}}}},
+   "then": {"properties": {"onepage": {"properties": {"figures": {"items": {"properties": {"step": {"enum": ["argument", "side-evidence"]}}}}}}}}},
+  {"if": {"required": ["presentation"], "properties": {"presentation": {"properties": {"profile": {"const": "empirical-data"}}}}},
+   "then": {"properties": {"onepage": {"properties": {"figures": {"items": {"properties": {"step": {"enum": ["question", "data", "model", "finding", "interpretation", "side-evidence"]}}}}}}}}},
+  {"if": {"required": ["presentation"], "properties": {"presentation": {"properties": {"profile": {"const": "ml-pipeline"}}}}},
+   "then": {"properties": {"onepage": {"properties": {"figures": {"items": {"properties": {"step": {"enum": ["task", "architecture", "evaluation", "ablation", "side-evidence"]}}}}}}}}}
  ]
 }

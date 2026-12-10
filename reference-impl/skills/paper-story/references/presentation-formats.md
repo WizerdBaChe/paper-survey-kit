@@ -83,6 +83,14 @@ the paper gives both — a flagship alone is the paper's framing, not the
 reader's (blind calibration 2026-09-03, run Y did it, run X did not). Page 2 of the file is the glossary (all terms,
 jumpable); no 用途說明 page — the user asked for the lab format, not a guide.
 
+**Presentation profile, schema `story@7` (user ruling 2026-12-07; design `outputs/papersurvey-presentation-profiles-20261207/`).**
+Each paper declares `presentation.profile` (`device` · `review` · `generic`; drafts `empirical-data` · `ml-pipeline`),
+registered in `references/presentation-profiles.md`. The profile, not a global enum, decides the tile `step` set, the
+table labels (keys unchanged; `device` = the lab's five, B1), which conditions every `onepage.numbers[]` entry carries,
+and the evidence tag an E-kind prints as (`[實驗]` / `[模擬]` for `device`, the E-kind itself for `generic`). A slot the
+paper lacks goes to `presentation.slots_missing` with a why (S23). Undeclared: @7 → `generic`, @6 → `device`, older →
+none. The rules below for `story@6` hold for `device`; another profile swaps the step names only.
+
 **Ten-paper one-page, schema `story@6` (user ruling 2026-11-03; pattern from a labmate's ten-paper deck,
 analysed in the origin's reference notes, not shipped).** One page = one paper; the page is a grid of figure TILES plus the table:
 
@@ -221,7 +229,11 @@ handful of abbreviations glossed is the defect the user reported.
 | S6 terms | every term appears in the rendered page text (glossary page excluded); `deep`/`story` run has ≥ 12 terms | WARN |
 | S7 fit | Playwright at 1707×830 and 1280×720 on both HTML products; overflow FAIL, scale < 0.85 WARN; instrument missing → WARN and forward. A one-page with 5–6 figures scales to ≈ 0.80 at 1280×720 by construction (three fixed figure rows) — an expected WARN, PASS at 1707 (the user's screen at 150 %); do not drop figures to silence it. Since @4 the strip may wrap (a slogan > ~70 CJK-eq takes two lines): with SIX figures that pushed Hong 2019 to 0.83 at 1707 — take five figures and send the sixth to the deck (round 3, 2026-09-04) | FAIL / WARN |
 | S8 shell drift | sha vs AssetVault | WARN |
-| S9 talk conventions | opening has the lab formula; outline sentence; closing basis + help, read from the explainer page's 口述稿 section (since 2026-11-03 there is no `talk-script.md`); SKIP when story.json has no `talk` (`story` mode) | WARN |
+| S9 talk conventions | opening has the lab formula; outline sentence; closing basis + help, read from the explainer page's 口述稿 section (since 2026-11-03 there is no `talk-script.md`); story mode (no `talk`): @7 with `why_me.project` asks `onepage.script.relevance_line` (design G7), otherwise SKIP | WARN |
+| S21 Result numbers (@7) | the Result cell's numbers are declared in `onepage.numbers[]`; each carries the profile's `number_conditions`; each is printed in the Result cell (zh, and `en` when present) behind the evidence tag its E-kind maps to in the profile (`references/presentation-profiles.md`); SKIP below @7 | WARN |
+| S22 Conclusion adjectives (@7) | an author adjective (ultra-low, high-speed, significant, robust, state-of-the-art, 超低, 顯著 …) in the Conclusion cell has a number within 30 chars or an author-claim marker (作者稱 / Authors:) in its clause; SKIP below @7 | WARN |
+| S23 profile slots (@7, story mode) | every slot of the paper's profile has a tile or a `presentation.slots_missing` row with a why (INV-P1: declared, never filled); a slot both filled and declared, or an unknown slot, is named; tiles out of slot order carry a why (INV-P2); SKIP below @7 and in deep mode | WARN |
+| S3 extension (@7) | every `onepage.numbers[]` entry carries a locator (printed in the speaker notes, never on the slide) | FAIL |
 | P0 / P1 pptx (only with `--pptx-from-story`, explicit request) | P0: this pptx is the HTML layout, not the formal deck; P1: keypoint verbatim in the built pptx, no forbidden variants | INFO / FAIL |
 
 Deliverables are written BEFORE gates; the gate file is `story-gates.txt`.

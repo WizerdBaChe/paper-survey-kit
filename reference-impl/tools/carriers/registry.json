@@ -4,14 +4,14 @@
   "carriers": [
     {
       "id": "html-explainer",
-      "version": 12,
+      "version": 15,
       "status": "active",
-      "consumes": ["explainer/1", "explainer/2"],
+      "consumes": ["explainer/1", "explainer/2", "explainer/3"],
       "output_suffix": ".html",
       "label": "說明網頁（單一 HTML 檔，可查閱、跳讀）",
       "reading_mode": "look-up",
       "page_class": "document-long",
-      "gates": ["content", "fill_gate", "main_fill", "structure", "stamp"],
+      "gates": ["content", "fill_gate", "main_fill", "structure", "walkthrough", "stamp"],
       "upstream": [
         {"what": "reading shell (side nav, 本節速查 rail, resizable/collapsible columns, hover glossary/ref cards)",
          "from": "<WORK_ROOT>/AssetVault/assets/pattern-template/html-css/research-site-shell", "class": "pattern-template/html-css",
@@ -21,9 +21,9 @@
     },
     {
       "id": "pptx-explainer",
-      "version": 3,
+      "version": 4,
       "status": "active",
-      "consumes": ["explainer/1", "explainer/2"],
+      "consumes": ["explainer/1", "explainer/2", "explainer/3"],
       "output_suffix": ".pptx",
       "label": "說明簡報（PPTX，從頭讀到尾、報告用）",
       "reading_mode": "read-through",

@@ -82,6 +82,7 @@ import roots as hkroots  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_story as RS  # noqa: E402  (tile / four-five-field helpers shared with the renderer — one definition)
 import relations as REL  # noqa: E402  (research-graph reader shared with the explainer — one definition of the group line)
+import survey as SV  # noqa: E402  (survey.json reader shared with the explainer)
 
 # Venue profiles (proposal 十合一正式版收斂 R2/R3, user ruling 2026-11-18): the lab meeting is a SPECIAL CASE
 # and gets the minimal carrier (minimal shape: no Key point strip, no review verdict, no relation slide; slogan, verdict and the
@@ -90,6 +91,11 @@ import relations as REL  # noqa: E402  (research-graph reader shared with the ex
 # a preference of ONE venue, never a reason to thin the shared decks (R3).
 VENUES = ("default", "lab-meeting")
 RELATIONS_TITLE = "Relations"
+# Survey pages (round 10, user ruling 2026-12-07, design §3.3 / OQ-1): with --survey, venue default prints a selection page after
+# the cover and a comparison page after the last paper (before Relations); lab-meeting prints neither — criteria + grouping go
+# to the cover notes, the table to the last paper page's notes. Gate L15 reads these titles.
+SELECTION_TITLE = "Paper selection"
+COMPARISON_TITLE = "Comparison"
 
 # Blank bases (2026-09-22): title slide only, derived once from two labmate decks by strip_to_title + metadata scrub —
 # no per-build stripping. Not shipped in the public kit: its default is --base blank (blank_base()).
@@ -875,9 +881,7 @@ def header_line(story):
     return " · ".join(parts)
 
 
-def short_label(story):
-    by = REL.byline(story).replace(" et al.", "")
-    return f"{by} {story['source'].get('year', '')}".strip() or story["source"]["title"][:20]
+short_label = SV.short_label   # 'Lin 2025' — one definition, shared with the survey comparison table
 
 
 def no_data_en(rel):
@@ -919,7 +923,7 @@ def add_relations_set_slide(prs, layout, stories):
             if l["a"] in by_doi and l["b"] in by_doi:
                 pairs.setdefault(tuple(sorted((l["a"], l["b"]))), []).append(l["type"])
     missing = no_doi + [by_doi.get(REL.norm(m), m) for m in (rr.get("data") or {}).get("not_in_corpus", [])]
-    notes = ["這頁是十篇之間的關係（研究關聯圖譜，只在本庫範圍內成立；團隊是推定的）。"]
+    notes = [f"這頁是這 {len(stories)} 篇之間的關係（研究關聯圖譜，只在本庫範圍內成立；團隊是推定的）。"]   # was a fixed 「十篇」 (witness 2026-12-07, 3 papers)
     if pairs:
         import math
         keys = list(by_doi)
@@ -962,6 +966,8 @@ def add_relations_set_slide(prs, layout, stories):
 NUM_RE = re.compile(r"(?<![A-Za-z])\d+(?:[.,]\d+)?(?:\s*(?:–|-|to)\s*\d+(?:[.,]\d+)?)?")
 CLAUSE_RE = re.compile(r"\s*;\s*|\s+\|\s+|(?<=[.!?])\s+")
 VERDICT_RE = re.compile(r"\s*\|\s*Verdict\s*:|\s+Verdict\s*:|\s*深讀判定[：:]|\s*偏離[：:]", re.I)
+EXP_TAG_RE = re.compile(r"\[(?:exp|實驗)\]")              # the device profile's E1 tag (references/presentation-profiles.md)
+SIM_TAG_RE = re.compile(r"\[(?:sim|模擬|E3)\]")
 CELL_LABEL = {"structure": "Structure", "features": "Features", "method": "Method", "result": "Result", "conclusion": "Conclusion"}
 
 
@@ -976,7 +982,11 @@ def densify_cell(text, qualitative_first=False):
     clauses = [c.strip() for c in CLAUSE_RE.split(text) if c.strip()]
     if len(clauses) <= 1:
         return text, []
-    order = sorted(range(len(clauses)), key=lambda i: (count_numbers(clauses[i]) > 0, i)) if qualitative_first else list(range(len(clauses)))
+    # story@7 evidence tags: among numeric Result clauses a measured one is kept before a simulated or estimated one (witness
+    # 2026-12-07: Gao's page showed only "[sim] 2.62 dB/um" and its measured numbers went to the notes); untagged runs keep
+    # source order, as before
+    rank = lambda c: 0 if EXP_TAG_RE.search(c) else 2 if SIM_TAG_RE.search(c) else 1
+    order = sorted(range(len(clauses)), key=lambda i: (count_numbers(clauses[i]) > 0, rank(clauses[i]), i)) if qualitative_first else list(range(len(clauses)))
     keep, used = [], 0
     for i in order:
         n = count_numbers(clauses[i])
@@ -990,8 +1000,10 @@ def densify_cell(text, qualitative_first=False):
     return out, [clauses[i] for i in range(len(clauses)) if i not in keep]
 
 
-def densify_table(t, fields="five"):
-    """(cells {key: slide text}, extra_notes [Chinese note lines]) for one one-page table (English)."""
+def densify_table(t, fields="five", notes_table=None):
+    """(cells {key: slide text}, extra_notes [Chinese note lines]) for one one-page table (English). notes_table = the run's
+    Chinese table (onepage.table): the spoken verdict line takes ITS 深讀判定 part, since the notes are Chinese (witness
+    2026-12-07: every run printed the English verdict inside the Chinese notes); the English verdict is the fallback."""
     flat = lambda v: " · ".join(v) if isinstance(v, list) else (v or "")
     cells, extra = {}, []
     for key in ("structure", "features", "method", "result", "conclusion"):
@@ -1002,7 +1014,9 @@ def densify_table(t, fields="five"):
             parts = VERDICT_RE.split(v, maxsplit=1)
             if len(parts) == 2 and parts[0].strip():
                 v = parts[0].strip()
-                extra.append(f"深讀判定（不上投影片，口頭補充）：{parts[1].strip()}")
+                zparts = VERDICT_RE.split(flat((notes_table or {}).get("conclusion", "")), maxsplit=1)
+                said = zparts[1].strip() if len(zparts) == 2 and zparts[1].strip() else parts[1].strip()
+                extra.append(f"深讀判定（不上投影片，口頭補充）：{said}")
         s, dropped = densify_cell(v, qualitative_first=(key == "result"))
         cells[key] = s
         if dropped:
@@ -1010,12 +1024,19 @@ def densify_table(t, fields="five"):
     return cells, extra
 
 
-def onepage_notes(op, extra):
+def onepage_notes(op, extra, profile=None):
     """Speaker notes of one ten-paper page (user ruling 2026-11-03 G5): onepage.script (source line, purpose line) + each tile's
-    notes, then the sentences the density step moved off the slide. '' when the run declares none of it."""
+    notes, then the sentences the density step moved off the slide. '' when the run declares none of it. story@7 (round 10):
+    the relevance line closes the spoken walk (G7), and each Result number's tag, condition and locator follow (G3: notes,
+    never the slide)."""
     sc = op.get("script") or {}
     lines = [x for x in (sc.get("source_line"), sc.get("purpose_line")) if x]
     lines += [f"({chr(97 + k)}) {f['notes']}" for k, f in enumerate(op.get("figures", [])) if f.get("notes")]
+    if sc.get("relevance_line"):
+        lines.append(sc["relevance_line"])
+    nums = op.get("numbers") or []
+    if nums:
+        extra = ["數字出處：" + "；".join(f"{RS.number_text(n, profile or 'generic')} — {n.get('locator', '')}" for n in nums)] + list(extra)
     return "\n".join(lines + ([""] + extra if lines and extra else extra))
 
 
@@ -1025,14 +1046,91 @@ def tile_grid(n):
     return cols, -(-n // cols)
 
 
-def build_onepage(runs, out: Path, presenter="Presenter", date="", title=None, venue="default"):
+BODY_TOP = 1.35   # survey pages: content starts below the body layout's background bar (y 1.19-1.26 in on the render)
+
+
+def _bare_slide(prs, layout, title):
+    s = prs.slides.add_slide(layout)
+    for sh in list(s.shapes):
+        if sh.is_placeholder:
+            sh._element.getparent().remove(sh._element)
+    textbox(s, 0.3, 0.15, 9.4, 0.5, [title], size=20, bold=True, name="Page title")
+    return s
+
+
+def selection_lines(sv, lang):
+    """(criteria lines, group rows [name, papers, shared limit]) of a survey, in grouping order."""
+    sel = sv["selection"]
+    crit = [SV.tx(c, lang) for c in sel["criteria"]]
+    groups = [[SV.tx(g["name"], lang), ", ".join(g["runs"]), SV.tx(g.get("shared_limit", ""), lang)] for g in sel["grouping"]["groups"]]
+    return crit, groups
+
+
+def add_selection_slide(prs, layout, sv, labels):
+    """Survey page #5 (venue default): the selection criteria and the grouping, one row per group with its shared limit."""
+    s = _bare_slide(prs, layout, SELECTION_TITLE)
+    crit, groups = selection_lines(sv, "en")
+    textbox(s, 0.3, BODY_TOP, 9.4, 0.3, ["Selection criteria"], size=14, bold=True, name="Selection head")
+    tb = textbox(s, 0.3, BODY_TOP + 0.3, 9.4, 0.22 * len(crit) + 0.1, [f"• {c}" for c in crit], size=12, name="Selection criteria")
+    y = BODY_TOP + 0.3 + 0.22 * len(crit) + 0.3   # a 12 pt line renders at a 0.20 in pitch
+    axis = SV.tx(sv["selection"]["grouping"]["axis"], "en")
+    textbox(s, 0.3, y, 9.4, 0.3, [f"Grouped by {axis}"], size=14, bold=True, name="Grouping head")
+    rows = [["Group", "Papers", "Shared limit"]] + [[g[0], ", ".join(labels.get(n, n) for n in sv["selection"]["grouping"]["groups"][i]["runs"]), g[2]]
+                                                     for i, g in enumerate(groups)]
+    add_table(s, 0.3, y + 0.35, 9.4, rows, col_w=[2.0, 2.8, 4.6], font=11, header=True)
+    crit_zh, groups_zh = selection_lines(sv, "zh")
+    add_notes(s, "這頁是選文標準與分組。\n" + "\n".join(f"・{c}" for c in crit_zh) + "\n" +
+              "\n".join(f"{g[0]}：{', '.join(labels.get(n, n) for n in sv['selection']['grouping']['groups'][i]['runs'])}" + (f"（共同限制：{g[2]}）" if g[2] else "")
+                        for i, g in enumerate(groups_zh)))
+    return s
+
+
+def add_comparison_slide(prs, layout, sv, stories_by_run, base):
+    """Survey page #4 (venue default): the comparison table, one row per paper in grouping order, our row last only with a
+    source (INV-S1); a cell measuring another quantity prints 'different quantity' (INV-S2)."""
+    s = _bare_slide(prs, layout, COMPARISON_TITLE)
+    header, rows, note = SV.table(sv, stories_by_run, base, "en")
+    n = len(header)
+    first = 1.6 if n > 3 else 2.4
+    col_w = [first] + [(9.4 - first) / (n - 1)] * (n - 1) if n > 1 else [9.4]
+    add_table(s, 0.3, BODY_TOP, 9.4, [header] + rows, col_w=col_w, font=10 if n > 5 else 11, header=True)
+    h_zh, r_zh, _ = SV.table(sv, stories_by_run, base, "zh")
+    our = (sv.get("comparison") or {}).get("our_row") or {}
+    add_notes(s, "這頁是比較總表。\n" + " | ".join(h_zh) + "\n" + "\n".join(" | ".join(r) for r in r_zh) +
+              (f"\n我方一列出處：{our.get('source')}" if our.get("source") and not note else "") + (f"\n{note}" if note else ""))
+    return s, note
+
+
+def survey_notes_lab(sv, stories_by_run, base):
+    """lab-meeting (OQ-1): no survey pages; (cover notes, last-page notes) carry them, Chinese, 「被問到再拿出來」."""
+    crit, groups = selection_lines(sv, "zh")
+    labels = {k: short_label(v) for k, v in stories_by_run.items()}
+    cover = ["選文標準（lab meeting 版不加頁，被問到再講）："] + [f"・{c}" for c in crit] + \
+            [f"分組（依 {SV.tx(sv['selection']['grouping']['axis'], 'zh')}）："] + \
+            [f"{g[0]}：{', '.join(labels.get(n, n) for n in sv['selection']['grouping']['groups'][i]['runs'])}" + (f"（共同限制：{g[2]}）" if g[2] else "")
+             for i, g in enumerate(groups)]
+    h, rows, note = SV.table(sv, stories_by_run, base, "zh")
+    last = ["比較總表（lab meeting 版不加頁，被問到再拿出來）：", " | ".join(h)] + [" | ".join(r) for r in rows] + ([note] if note else [])
+    return "\n".join(cover), "\n".join(last), note
+
+
+SURVEY_REPORT = {}   # what the last survey build did with our_row (INV-S1), for the CLI's delivery message
+
+
+def build_onepage(runs, out: Path, presenter="Presenter", date="", title=None, venue="default", survey=None):
     """Cover: --title, else a neutral "Review of N papers" (until 2026-11-15 every ten-paper deck was titled "Review of waveguide
     coupling papers", the first set's topic); an empty presenter drops the line; an empty date is today's.
     venue (2026-11-18): `lab-meeting` = the minimal lab-meeting page (no Key point strip; slogan + logic-chain turns into the notes; no
-    Relations slide); `default` = the full page + a closing Relations slide. Both carry the author / group line."""
+    Relations slide); `default` = the full page + a closing Relations slide. Both carry the author / group line.
+    survey (2026-12-07, round 10): (survey dict, survey.json folder) — runs arrive already in grouping order (survey.load);
+    default adds the selection page after the cover and the comparison page after the last paper, before Relations;
+    lab-meeting adds no page: criteria + grouping go to the cover notes, the table to the last paper page's notes."""
     if venue not in VENUES:
         raise SystemExit(f"unknown venue {venue!r} (one of {VENUES})")
     stories = []
+    by_run = {Path(r).name: json.loads((Path(r) / "story.json").read_text(encoding="utf-8")) for r in runs}
+    sv, sbase = survey if survey else (None, None)
+    SURVEY_REPORT.clear()
     prs = open_base("onepage", out)
     s1 = prs.slides[0]
     date = date or time.strftime("%Y.%m.%d")
@@ -1043,7 +1141,13 @@ def build_onepage(runs, out: Path, presenter="Presenter", date="", title=None, v
             set_text(sh.text_frame, [*([f"Presenter: {presenter}"] if presenter else []), *advisor_line(), f"Date: {date}"], size=16)
     body_layout = find_layout(prs, LAYOUT_BODY)
     notes_all = []
-    for run in runs:
+    last_extra = ""
+    if sv is not None and venue == "default":
+        add_selection_slide(prs, body_layout, sv, {k: short_label(v) for k, v in by_run.items()})
+    elif sv is not None:
+        cover_n, last_extra, SURVEY_REPORT["our_note"] = survey_notes_lab(sv, by_run, sbase)
+        add_notes(s1, cover_n)
+    for ri, run in enumerate(runs):
         run = Path(run)
         story = json.loads((run / "story.json").read_text(encoding="utf-8"))
         stories.append(story)
@@ -1064,10 +1168,14 @@ def build_onepage(runs, out: Path, presenter="Presenter", date="", title=None, v
         if hl:
             textbox(s, 0.3 + bw + (0.1 if jv else 0), 0.08, 9.4 - bw - (0.1 if jv else 0), 0.3, [hl], size=9, color=GRAY, name="Byline")
         head = bool(jv or hl)
-        textbox(s, 0.3, 0.37 if head else 0.15, 9.4, 0.5 if head else 0.7, [f"{src['title']} ({src.get('year', '')})"], size=14, bold=True, name="Page title")
+        textbox(s, 0.3, 0.30 if head else 0.15, 9.4, 0.5 if head else 0.7, [f"{src['title']} ({src.get('year', '')})"], size=14, bold=True, name="Page title")
         kp_en = "Key point: " + (E.get("keypoint") or lg["keypoint"])
         if venue == "default":
-            textbox(s, 0.3, 0.88 if head else 0.78, 9.4, 0.55 if head else 0.6, [kp_en], size=9 if len(kp_en) > 220 else 10, color=RGBColor(0x1A, 0x5F, 0x9E), name="Key point strip")
+            # the template's background bar sits at y 1.19-1.26 in (measured on the render); with the round-9 byline the strip
+            # started at 0.88 and a two-line key point ran into the bar (witness 2026-12-07), so it now starts at 0.80 (title
+            # moved up to 0.30); a 10 pt line holds ~165 characters on the render, so past 330 the size steps down
+            kp_size = 10 if len(kp_en) <= 220 else 9 if len(kp_en) <= 360 else 8
+            textbox(s, 0.3, 0.80 if head else 0.78, 9.4, 0.38 if head else 0.6, [kp_en], size=kp_size, color=RGBColor(0x1A, 0x5F, 0x9E), name="Key point strip")
         figs = op["figures"][:6]
         tiled = RS.schema_ver(story) >= 6   # story@6: a figure is a TILE (argument step) that may hold several panels
         # pictures: a 3-column strip on the upper half, table below (deck C-style density); a three-line key point
@@ -1091,8 +1199,10 @@ def build_onepage(runs, out: Path, presenter="Presenter", date="", title=None, v
                 textbox(s, gx + (k % cols) * cw, gy + (k // cols) * ch + ch - 0.22, cw, 0.22, [f"({chr(97 + k)}) " + (E.get("figures", {}).get(first) or f.get("locator", ""))], size=8)
         t = E.get("table") or op["table"]
         fields = RS.onepage_fields(op)
-        cells, extra = densify_table(t, fields)   # G4: every ten-paper page goes through the density step
-        rows_t = [[CELL_LABEL[key], cells[key]] for key in CELL_LABEL if key in cells]
+        cells, extra = densify_table(t, fields, notes_table=op.get("table"))   # G4: every ten-paper page goes through the density step
+        prof = RS.profile_of(story)[0]   # story@7: row labels follow the presentation profile (device = the lab's five, B1)
+        plab = dict((k, l) for l, k in RS.table_rows(op, prof or "device", "en"))
+        rows_t = [[plab.get(key, CELL_LABEL[key]), cells[key]] for key in CELL_LABEL if key in cells]
         add_table(s, 0.3, gy + gh + 0.1, 9.4, rows_t, col_w=[1.2, 8.2], font=9)
         if venue == "lab-meeting":
             # R2: the slogan and the logic chain's turns leave the slide, never the deck — the presenter speaks them when asked
@@ -1100,8 +1210,12 @@ def build_onepage(runs, out: Path, presenter="Presenter", date="", title=None, v
             steps = [c.get("step", "") for c in lg.get("chain", []) if c.get("step")]
             if steps:
                 extra.append("邏輯鏈的轉折（口述用）：" + " → ".join(steps))
-        add_notes(s, onepage_notes(op, extra) or story.get("talk", {}).get("opening", "") or lg.get("keypoint_description", "")[:600])
+        if ri == len(runs) - 1 and last_extra:
+            extra = extra + [last_extra]
+        add_notes(s, onepage_notes(op, extra, prof) or story.get("talk", {}).get("opening", "") or lg.get("keypoint_description", "")[:600])
         notes_all.append(src["title"])
+    if sv is not None and venue == "default":
+        _, SURVEY_REPORT["our_note"] = add_comparison_slide(prs, body_layout, sv, by_run, sbase)
     if venue == "default" and len(stories) >= 2:
         add_relations_set_slide(prs, body_layout, stories)   # R1/R3 item 8: the full carrier closes with how the papers relate
     ts = thanks_slide(prs)
@@ -1133,7 +1247,7 @@ def deck_text(path: Path):
     return ["\n".join(tf.text for sh in s.shapes for tf in _frames(sh)).replace(" ", " ") for s in prs.slides]
 
 
-def layout_gates(path: Path):
+def layout_gates(path: Path, profile=None):
     """L7–L9 and L11 read the EMITTED deck only. L7 WARN (taste thresholds: the presenter decides). L8 FAIL a missing References
     slide (determinable); WARN a leftover Source strip — round 6 (R6-12) retired them, where round 5 FAILed a picture slide
     without one. L9 WARN (the skeleton is a structure reference, not a law). L11 WARN reference tags and figure-page markers
@@ -1184,7 +1298,9 @@ def layout_gates(path: Path):
     else:
         rows.append(("L8", "PASS", "References slide present; no Source strips (R6-12)"))
     found, missing = [], []
-    review = any(re.match(r"^(horizontal|vertical)\b|^comparison\b", t, re.I) for t in titles)   # R7-1: a review has families, no fabrication
+    # R7-1: a review has families, no fabrication. Round 10 (2026-12-07): read the declared presentation profile; the page-title
+    # guess stays only as the fallback for a run that declares none (story@5 and older)
+    review = (profile == "review") if profile else any(re.match(r"^(horizontal|vertical)\b|^comparison\b", t, re.I) for t in titles)
     for name, rx in SKELETON:
         if name == "Fabrication" and review:
             continue
@@ -1202,7 +1318,7 @@ def layout_gates(path: Path):
     return rows
 
 
-def gates(path: Path, keypoint_en: str, fmt: str, story=None, venue="default", slogans=()):
+def gates(path: Path, keypoint_en: str, fmt: str, story=None, venue="default", slogans=(), survey=False):
     rows = []
     slides = deck_text(path)
     prs = Presentation(str(path))
@@ -1220,7 +1336,11 @@ def gates(path: Path, keypoint_en: str, fmt: str, story=None, venue="default", s
                      (f"Key points slide at {kpt}, in the front block (R7-1)" if kpt and kpt <= 4 else
                       f"Key points slide {'at ' + str(kpt) if kpt else 'missing'} — it belongs right after Outlines (R7-1)") + where))
     else:
-        rows.append(("L3", "PASS", f"{len(slides) - 2} paper pages between title and Thanks"))
+        extra = sum(1 for s in list(prs.slides)[1:-1]
+                    if (slide_title(s) or next((sh.text_frame.text for sh in s.shapes if sh.name == "Page title"), "")).startswith(
+                        (SELECTION_TITLE, COMPARISON_TITLE, RELATIONS_TITLE)))
+        rows.append(("L3", "PASS", f"{len(slides) - 2 - extra} paper pages between title and Thanks"
+                     + (f" (+{extra} selection / comparison / Relations)" if extra else "")))
     thanks = "Thanks for listening" in slides[-1]
     rows.append(("L4", "PASS" if thanks else "FAIL", "last slide is the template's Thanks slide" if thanks else "Thanks slide not last"))
     if fmt == "deck" and story is not None and story.get("brief"):
@@ -1243,11 +1363,46 @@ def gates(path: Path, keypoint_en: str, fmt: str, story=None, venue="default", s
         rows.append(("L6", "WARN" if probs else "PASS", "; ".join(probs) if probs else "storyline slide, every content-page conclusion statement on its slide"))
     rows.append(cover_gate(path, fmt))
     if fmt == "deck":
-        rows += layout_gates(path)
+        decl = (story or {}).get("presentation", {}).get("profile") if story else None
+        rows += layout_gates(path, decl)
     if fmt == "onepage":
         rows.append(density_gate(path))
     rows.append(venue_gate(path, fmt, venue, slogans))
+    rows.append(survey_gate(path, fmt, venue, survey))
     return rows
+
+
+def survey_numbers_gate(sv, runs):
+    """L16 (INV-S3, 2026-12-07 follow-up, WARN): every number a comparison cell prints occurs in its paper's story.json — the
+    cell's facts live in the run (rules/shared-collection-first.md), so a number found only in the survey was copied from
+    elsewhere or not yet filed in the run. Rules on the survey source, not the deck: the deck prints the same cells. Word-level
+    facts (a layer order) are not checkable here and stay a reader pass."""
+    by_run = {Path(r).name: json.loads((Path(r) / "story.json").read_text(encoding="utf-8")) for r in runs}
+    miss = SV.unbacked_numbers(sv, by_run)
+    return ("L16", "WARN" if miss else "PASS",
+            f"comparison numbers not found in their run's story.json (file them in the run first, or fix the cell): {miss[:6]}" if miss
+            else f"every comparison-cell number occurs in its run ({sum(len(r.get('values', {})) for r in sv.get('comparison', {}).get('rows', []))} cells)")
+
+
+def survey_gate(path: Path, fmt: str, venue: str, survey: bool):
+    """L15 (round 10, 2026-12-07, design §3.3 / OQ-1, WARN): with a survey, venue default shows both the selection page and the
+    comparison page; venue lab-meeting shows neither (they live in the notes). WARN, not FAIL: the presenter may delete a page
+    on purpose. Without a survey: SKIP, unless a survey page is present anyway."""
+    prs = Presentation(str(path))
+    titles = [slide_title(s) or next((sh.text_frame.text for sh in s.shapes if sh.name == "Page title"), "") for s in prs.slides]
+    has_sel = any(t.startswith(SELECTION_TITLE) for t in titles)
+    has_cmp = any(t.startswith(COMPARISON_TITLE) for t in titles)
+    if fmt != "onepage" or not survey:
+        if fmt == "onepage" and (has_sel or has_cmp):
+            return ("L15", "WARN", "survey page(s) in a deck built without --survey")
+        return ("L15", "SKIP", "no survey (--survey not given)")
+    if venue == "default":
+        miss = [t for t, h in ((SELECTION_TITLE, has_sel), (COMPARISON_TITLE, has_cmp)) if not h]
+        return ("L15", "WARN" if miss else "PASS", f"venue default with a survey: missing {miss} page(s)" if miss else
+                "venue default: selection page after the cover and comparison page before Relations")
+    shown = [t for t, h in ((SELECTION_TITLE, has_sel), (COMPARISON_TITLE, has_cmp)) if h]
+    return ("L15", "WARN" if shown else "PASS", f"venue lab-meeting shows survey page(s) {shown} — they belong in the notes (OQ-1)" if shown else
+            "venue lab-meeting: no survey pages; criteria + grouping in the cover notes, the comparison table in the last page's notes")
 
 
 def venue_gate(path: Path, fmt: str, venue: str, slogans=()):
@@ -1314,6 +1469,9 @@ def density_gate(path: Path):
     for n, s in enumerate(prs.slides, 1):
         if n == 1 or n == len(prs.slides):
             continue
+        ptitle = next((sh.text_frame.text for sh in s.shapes if sh.name == "Page title"), "")
+        if ptitle.startswith((SELECTION_TITLE, COMPARISON_TITLE)):
+            continue   # survey pages (round 10) are not paper pages: a comparison row legitimately carries several numbers
         for sh in s.shapes:
             if getattr(sh, "has_table", False) and sh.has_table:
                 for r in sh.table.rows:
@@ -1639,6 +1797,11 @@ def selftest():
     s_, dr_ = densify_cell(dense, qualitative_first=True)
     check("density-result", "G4", "qualitative clause first, <= 1 number, the 2-number clause moved out",
           repr(s_), s_ == "films were stable; Dit fell 4 times" and dr_ == ["Ron rose 12% vs 48%"] and count_numbers(s_) <= 1)
+    tagged = "[sim] 2.62 dB/um; [exp] 4.5 dB (3 um); [exp] 1.5 dB/um"
+    s4_, _ = densify_cell(tagged, qualitative_first=True)
+    s5_, _ = densify_cell("2.62 dB/um; 4.5 dB (3 um)", qualitative_first=True)
+    check("density-measured-first", "G4", "story@7 tags: the kept Result number is a measured one; untagged keeps source order",
+          (s4_, s5_), s4_.startswith("[exp] 4.5 dB") and "[sim]" not in s4_ and s5_ == "2.62 dB/um")
     sparse = "Authors: the lowest loss of 3 dB/m to date, no CMP"
     s2_, dr2_ = densify_cell(sparse, qualitative_first=False)
     check("density-sparse-kept", "G4", "a one-number cell is left untouched", repr(s2_), s2_ == sparse and dr2_ == [])
@@ -1648,6 +1811,13 @@ def selftest():
     check("verdict-to-notes", "G4", "slide keeps 'Authors: ...', verdict goes to the notes, no Features cell",
           f"{cells_.get('conclusion')!r} / {len(extra_)} note line(s)", cells_.get("conclusion") == "Authors: lower loss" and "features" not in cells_
           and any("provisional" in x for x in extra_))
+    _, zx_ = densify_table({"conclusion": "Authors: lower loss | Verdict: provisional (E1)"}, "four",
+                           notes_table={"conclusion": "作者結語：損耗較低。深讀判定：單一元件，暫定（E1）。"})
+    _, zn_ = densify_table({"conclusion": "Authors: lower loss | Verdict: provisional (E1)"}, "four",
+                           notes_table={"conclusion": "作者結語：損耗較低。"})
+    check("verdict-notes-zh", "G4", "the notes' verdict line is the Chinese table's 深讀判定; English only when the Chinese has none",
+          (zx_, zn_), any("單一元件，暫定" in x for x in zx_) and not any("provisional" in x for x in zx_)
+          and any("provisional" in x for x in zn_))
     run = td / "ten1"; (run / "figures").mkdir(parents=True)
     for nm in ("a1", "a2", "b1", "c1", "c2", "c3"):
         Image.new("RGB", (300, 200), (180, 200, 230)).save(run / "figures" / f"{nm}.png")
@@ -1753,6 +1923,86 @@ def selftest():
         t_ss = [slide_title(x) for x in Presentation(str(build_deck(dk, dk / "s.pptx", venue="lab-meeting"))).slides]
         check("deck-relations-after-keypoint", "C8", "default: Relations right after the Key point page; lab-meeting: none",
               (t_def[1:4], RELATIONS_TITLE in t_ss), t_def[2] == RELATIONS_TITLE and RELATIONS_TITLE not in t_ss)
+        # survey pages (round 10, 2026-12-07, design §3.3 / OQ-1): default adds selection + comparison, lab-meeting puts both in notes
+        facts = td / "facts.md"; facts.write_text("# our facts\nER 3 dB\n", encoding="utf-8")
+        svj = {"schema": "paper-story/survey@1", "title": "Survey test", "runs": [str(r) for r in runs2],
+               "selection": {"criteria": [{"en": "Same device family", "zh": "同一元件家族"}, "Peer-reviewed"],
+                             "grouping": {"axis": {"en": "transport regime", "zh": "傳輸機制"},
+                                          "groups": [{"name": "Thick", "runs": ["venue1"], "shared_limit": "single wafer"},
+                                                     {"name": "Thin", "runs": ["venue0"], "shared_limit": {"en": "simulation only", "zh": "只有模擬"}}]}},
+               "comparison": {"columns": [{"key": "source", "label": "Paper"}, {"key": "metric", "label": "ER (dB)", "quantity": "modulation ER"}],
+                              "rows": [{"run": "venue0", "values": {"metric": {"text": "4.1", "quantity": "modulation ER"}}},
+                                       {"run": "venue1", "values": {"metric": {"text": "12", "quantity": "resonance dip depth"}}}],
+                              "our_row": {"label": "Ours (TI)", "values": {"metric": "3"}, "source": str(facts) + " §ER"}}}
+        (td / "survey.json").write_text(json.dumps(svj, ensure_ascii=False), encoding="utf-8")
+        sv_, order_, errs_ = SV.load(td / "survey.json")
+        check("survey-load-order", "S", "valid; runs in grouping order (venue1 first)", ([r.name for r in order_], errs_),
+              [r.name for r in order_] == ["venue1", "venue0"] and not errs_)
+        bad_sv = dict(svj, selection=dict(svj["selection"], grouping=dict(svj["selection"]["grouping"], groups=svj["selection"]["grouping"]["groups"][:1])))
+        (td / "survey-bad.json").write_text(json.dumps(bad_sv, ensure_ascii=False), encoding="utf-8")
+        check("survey-run-in-no-group", "S", "a run in no group is an error", SV.load(td / "survey-bad.json")[2],
+              any("in no group" in e for e in SV.load(td / "survey-bad.json")[2]))
+        sd = build_onepage(order_, td / "s-default.pptx", "T", "2026-12-07", venue="default", survey=(sv_, td))
+        ssd = build_onepage(order_, td / "s-lab.pptx", "T", "2026-12-07", venue="lab-meeting", survey=(sv_, td))
+        ptitles = lambda p: [slide_title(x) or next((sh.text_frame.text for sh in x.shapes if sh.name == "Page title"), "") for x in Presentation(str(p)).slides]
+        td_t, ts_t = ptitles(sd), ptitles(ssd)
+        check("survey-default-pages", "OQ-1", "cover → selection → papers (grouping order) → comparison → Relations → Thanks",
+              [t[:18] for t in td_t], td_t[1] == SELECTION_TITLE and td_t[2].startswith("A Ten-Paper") and td_t[4] == COMPARISON_TITLE
+              and td_t[5].startswith(RELATIONS_TITLE) and len(td_t) == 7)
+        pss = Presentation(str(ssd))
+        cn, ln_ = pss.slides[0].notes_slide.notes_text_frame.text, pss.slides[len(pss.slides) - 2].notes_slide.notes_text_frame.text
+        check("survey-lab-notes", "OQ-1", "no survey page; criteria + grouping in the cover notes, the table in the last paper's notes",
+              (len(ts_t), "選文標準" in cn, "比較總表" in ln_), len(ts_t) == 4 and SELECTION_TITLE not in ts_t and COMPARISON_TITLE not in ts_t
+              and "同一元件家族" in cn and "只有模擬" in cn and "比較總表" in ln_ and "不同量" in ln_)
+        cmp_tb = next(sh for sh in Presentation(str(sd)).slides[4].shapes if getattr(sh, "has_table", False) and sh.has_table).table
+        cmp_rows = [[c.text_frame.text for c in r.cells] for r in cmp_tb.rows]
+        check("survey-inv-s2", "INV-S2", "a cell measuring another quantity prints 'different quantity', never the number",
+              cmp_rows, cmp_rows[1][1].startswith("different quantity") and "12" not in cmp_rows[1][1] and cmp_rows[2][1] == "4.1")
+        check("survey-inv-s1-printed", "INV-S1", "our row printed last when its source exists", cmp_rows[-1], cmp_rows[-1] == ["Ours (TI)", "3"])
+        nosrc = json.loads(json.dumps(svj)); nosrc["comparison"]["our_row"]["source"] = str(td / "missing-facts.md")
+        h_, r_, note_ = SV.table(nosrc, {r.name: json.loads((r / "story.json").read_text(encoding="utf-8")) for r in order_}, td, "en")
+        check("survey-inv-s1-withheld", "INV-S1", "our row NOT printed when its source is missing, and said so",
+              (len(r_), note_), len(r_) == 2 and "INV-S1" in note_)
+        nolab = json.loads(json.dumps(svj)); nolab["comparison"]["columns"] = nolab["comparison"]["columns"][1:]   # author omits 'source'
+        h_, r_, _ = SV.table(nolab, {r.name: json.loads((r / "story.json").read_text(encoding="utf-8")) for r in order_}, td, "en")
+        check("survey-row-label-kept", "S", "columns without 'source' still lead with the paper label (witness 2026-12-07: unlabeled rows)",
+              (h_, [x[0] for x in r_]), h_[0] == "Paper" and r_[-1][0] == "Ours (TI)" and all(x[0] not in ("", "—") for x in r_))
+        sb_ = {r.name: json.loads((r / "story.json").read_text(encoding="utf-8")) for r in order_}
+        r0 = svj["comparison"]["rows"][0]["run"]
+        backed = json.loads(json.dumps(svj)); backed["comparison"]["rows"] = [{"run": r0, "values": {"metric": "A Ten-Paper Test Title (2025)"}}]
+        copied = json.loads(json.dumps(backed)); copied["comparison"]["rows"][0]["values"]["metric"] = "2025; 9.87 dB copied from an old file"
+        g16_ok, g16_bad = survey_numbers_gate(backed, order_), survey_numbers_gate(copied, order_)
+        check("survey-numbers-two-sided", "L16", "a cell number found in its run PASSes; one absent from it WARNs and is named (2025 is not)",
+              (g16_ok[:2], g16_bad[:2], SV.unbacked_numbers(copied, sb_)), g16_ok[1] == "PASS" and g16_bad[1] == "WARN"
+              and SV.unbacked_numbers(copied, sb_) == [(r0, "metric", "9.87")])
+        L15 =lambda p, v, s=True: {g: (s_, m_) for g, s_, m_ in gates(p, "", "onepage", None, v, [], survey=s)}["L15"]
+        cd, cs = L15(sd, "default"), L15(ssd, "lab-meeting")
+        drop = Presentation(str(sd)); delete_slide(drop, 1); drop.save(str(td / "s-default-nosel.pptx"))
+        inj = Presentation(str(ssd)); _bare_slide(inj, find_layout(inj, LAYOUT_BODY), COMPARISON_TITLE); inj.save(str(td / "s-lab-inj.pptx"))
+        fd, fs = L15(td / "s-default-nosel.pptx", "default"), L15(td / "s-lab-inj.pptx", "lab-meeting")
+        nos = L15(td / "v-default.pptx", "default", False)
+        check("survey-gate-two-sided", "L15", "clean PASS/PASS; default without the selection page and lab-meeting with a comparison page WARN; no survey SKIP",
+              (cd[0], cs[0], fd[0], fs[0], nos[0]), (cd[0], cs[0], fd[0], fs[0], nos[0]) == ("PASS", "PASS", "WARN", "WARN", "SKIP")
+              and SELECTION_TITLE in fd[1] and COMPARISON_TITLE in fs[1])
+        l12 = {g: s_ for g, s_, _ in gates(sd, "", "onepage", None, "default", [], survey=True)}["L12"]
+        l14 = {g: s_ for g, s_, _ in gates(ssd, "", "onepage", None, "lab-meeting", [], survey=True)}["L14"]
+        check("survey-keeps-l12-l14", "B2", "L12 skips the comparison page; L14 lab-meeting still PASS with survey notes", (l12, l14), l12 == "PASS" and l14 == "PASS")
+        import story_explainer as SE   # PS-PROF-04: the class-A survey page carries both sections whatever the venue
+        import contextlib, io
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc_ex = SE.build_survey(td / "survey.json", do_build=True)
+        exc = json.loads((td / f"{SE.SURVEY_STEM}.explainer.json").read_text(encoding="utf-8"))
+        ids = [s_["id"] for s_ in exc["sections"]]
+        flat = json.dumps(exc, ensure_ascii=False)
+        check("survey-explainer", "EX", "carrier build + check ok; selection and comparison sections; 不同量 cell; no path in the text",
+              (rc_ex, ids), rc_ex == 0 and ids[:2] == ["selection", "comparison"] and "不同量" in flat and "只有模擬" in flat
+              and str(td).replace("\\", "\\\\") not in flat and (td / f"{SE.SURVEY_STEM}.html").is_file())
+        # review detection reads presentation.profile (round 10); the title guess is the fallback for an undeclared run
+        nofab = make("review-by-profile", [x for x in GOOD if x[0] != "Structure and fabrication"])
+        l9 = lambda prof: {g: (s_, m_) for g, s_, m_ in layout_gates(nofab, prof)}["L9"]
+        p_none, p_rev, p_dev = l9(None), l9("review"), l9("device")
+        check("review-from-profile", "R7-1", "undeclared + no family titles → WARN Fabrication; profile review → PASS; device → WARN",
+              (p_none[0], p_rev[0], p_dev[0]), (p_none[0], p_rev[0], p_dev[0]) == ("WARN", "PASS", "WARN") and "Fabrication" in p_none[1])
     finally:
         REL.RUNNER = None; REL._CACHE.clear()
     # overwrite guard (R6-14): the generator's own output may be rebuilt; a deck saved by anyone else, or open, may not
@@ -1817,6 +2067,9 @@ def main(argv=None):
     ap.add_argument("--overwrite", action="store_true", help="replace an existing output last saved by someone else (the presenter said so)")
     ap.add_argument("--venue", choices=VENUES, default="default",
                     help="default = full carrier (Key point strip, Relations slide); lab-meeting = the lab meeting special case (minimal lab-meeting page)")
+    ap.add_argument("--survey", type=Path, default=None,
+                    help="onepage: survey.json (schema paper-story/survey@1) — runs come from it in grouping order; default adds the selection "
+                         "and comparison pages, lab-meeting puts them in the notes (L15)")
     a = ap.parse_args(argv)
     global BLANK_BASE, ADVISOR
     BLANK_BASE = a.base == "blank"
@@ -1839,21 +2092,41 @@ def main(argv=None):
         kp = (story.get("en") or {}).get("keypoint") or story["logic"]["keypoint"]
         slogans = [kp]
     else:
-        runs = a.runs or ([a.run] if a.run else [])
+        sv_arg = None
+        if a.survey:
+            if a.runs or a.run:
+                ap.error("--survey carries its own runs; drop --runs / --run")
+            sv, runs, errs = SV.load(a.survey)
+            if errs:
+                ap.error("survey.json: " + "; ".join(errs[:6]))
+            sv_arg = (sv, a.survey.resolve().parent)
+            a.title = a.title or SV.tx(sv.get("title"), "en") or None
+            a.date = a.date or sv.get("date", "")
+            if a.presenter is None and sv.get("presenter"):
+                a.presenter = sv["presenter"]
+        else:
+            runs = a.runs or ([a.run] if a.run else [])
         if not runs:
-            ap.error("--runs required for --format onepage")
-        out = a.out or (Path(runs[0]) / "lab-onepage.pptx")
+            ap.error("--runs (or --survey) required for --format onepage")
+        out = a.out or ((a.survey.resolve().parent if a.survey else Path(runs[0])) / "lab-onepage.pptx")
         stop = overwrite_block(out, a.overwrite)
         if stop:
             ap.error(stop)
-        build_onepage(runs, out, "Presenter" if a.presenter is None else a.presenter, a.date, a.title, a.venue)
+        build_onepage(runs, out, "Presenter" if a.presenter is None else a.presenter, a.date, a.title, a.venue, sv_arg)
+        if sv_arg and SURVEY_REPORT.get("our_note"):
+            print(SURVEY_REPORT["our_note"])
+        if sv_arg and a.venue == "lab-meeting":
+            print("survey (lab-meeting): no extra pages — selection criteria + grouping are in the cover notes, the comparison table in the "
+                  "last paper page's notes; 被問到再拿出來")
         kp = ""
         slogans = []
         for r_ in runs:
             st_ = json.loads((Path(r_) / "story.json").read_text(encoding="utf-8"))
             slogans += [x for x in ((st_.get("en") or {}).get("keypoint"), st_["logic"].get("keypoint")) if x]
     print(f"venue: {a.venue}")
-    rows = gates(out, kp, a.format, story, a.venue, slogans)
+    rows = gates(out, kp, a.format, story, a.venue, slogans, survey=bool(a.format == "onepage" and a.survey))
+    if a.format == "onepage" and a.survey:
+        rows.append(survey_numbers_gate(sv_arg[0], runs))
     if a.render:
         try:
             n, stale, layout = render_png(out, out.parent / (out.stem + "-slides"))

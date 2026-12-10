@@ -117,6 +117,17 @@ class ExplainerLink(unittest.TestCase):
         self.assertIn("[說明頁](Aaa2024_with/paper-explainer.html)", txt)
         self.assertNotIn("練習用一頁", txt)
 
+    def test_keypoint_note_links_only_existing_records(self):
+        """2026-11-28 (kv-lint KV-4 calibrated against `obsidian unresolved`): the 檔案 line linked
+        reading-record and narrative-record unconditionally, so a paper without them carried links Obsidian
+        shows as unresolved. Asserted value: the set of record links in the note (old build: both, always)."""
+        touch(Path(self.entries[0]["path"]) / "narrative-record.md")
+        by = {e["run_id"]: e for e in self.entries}
+        links = lambda e: {n for n in ("narrative-record", "reading-record")
+                           if f"/{n}|" in library.write_keypoint_note(self.home, e, by).read_text(encoding="utf-8")}
+        self.assertEqual(links(self.entries[0]), {"narrative-record"})
+        self.assertEqual(links(self.entries[1]), set())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

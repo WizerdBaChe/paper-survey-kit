@@ -109,6 +109,7 @@ import json
 import pathlib
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -269,8 +270,34 @@ def phone_control_problems(label: str, meas: dict, reg: dict) -> list[str]:
     return [] if meas["over"] <= tol else [f"wrapped table must not overflow; got {meas['over']}px"]
 
 
-def phone_rows(browser, targets, reg: dict, forced_class=None, controls=True) -> list[dict]:
-    """Measure every target once at the registry's phone viewport with touch + mobile emulation."""
+# the layout read first makes a font that styles now apply (a class set on load) start loading, so `ready` waits for it;
+# the race bounds the wait (page.evaluate has no timeout of its own): a font that never answers returns 'timeout'
+FONTS_READY_JS = ("(ms) => { void document.documentElement.offsetWidth; if (!document.fonts) return 'n/a';"
+                  " return Promise.race([document.fonts.ready.then(() => document.fonts.status),"
+                  " new Promise(r => setTimeout(() => r('timeout'), ms))]); }")
+FONTS_WAIT_MS = 10000
+QUIET_MS = 150   # the post-load wait the gate always had, kept AFTER the font wait for late timers (hydration, class toggles)
+
+
+class FontsPending(RuntimeError):
+    """The page's web fonts were still loading when the bounded wait ran out: widths read now are not the page's."""
+
+
+def settle(page) -> str:
+    """Wait until the page's web fonts have loaded before widths are read (phone_rows then adds QUIET_MS once per
+    batch). A font that arrives after `load` swaps the fallback face for one of other widths; the fixed 150 ms wait
+    alone raced it (2026-11-30: two pages read 10 px too wide with 8 pages measured at once;
+    outputs/page-fill-gate-speed-20261130). Returns the fonts status ('loaded', 'n/a', or 'timeout' / 'loading' when
+    the bounded wait ran out)."""
+    return page.evaluate(FONTS_READY_JS, FONTS_WAIT_MS)
+
+
+def phone_rows(browser, targets, reg: dict, forced_class=None, controls=True, workers: int = 1) -> list[dict]:
+    """Measure every target once at the registry's phone viewport with touch + mobile emulation. `workers` pages load
+    at once in one context, in batches; rows keep the order of the work list. 1 = one page at a time. Each page has one
+    60 s budget for navigation plus load. A page whose fonts are still loading after FONTS_WAIT_MS is a WARN row (not
+    measurable), never a width verdict. Two consecutive targets that differ only by #fragment are a same-document
+    navigation at workers=1 (the second row reads the first document), as before this option existed."""
     rule = phone_rule(reg)
     if not rule:
         return []
@@ -278,17 +305,57 @@ def phone_rows(browser, targets, reg: dict, forced_class=None, controls=True) ->
     ctx = browser.new_context(viewport={"width": w, "height": h}, is_mobile=bool(rule.get("mobile", True)),
                               has_touch=bool(rule.get("mobile", True)))
     ctx.route("http://**", route_local_only); ctx.route("https://**", route_local_only)
-    page = ctx.new_page()
+    pages = [ctx.new_page() for _ in range(max(1, int(workers)))]
     opts = {"w": w, "tol": rule.get("tolerance_px", 1)}
     rows = []
     n_ctl = len(PHONE_CONTROLS) if controls else 0
     work = ([str(FIXTURES / f) for f in PHONE_CONTROLS] if controls else []) + list(targets)
-    for idx, t in enumerate(work):
+    measured: list[tuple[int, dict | None, Exception | None]] = []
+    for start in range(0, len(work), len(pages)):
+        batch = list(zip(pages, range(start, min(start + len(pages), len(work)))))
+        started: dict[int, Exception | None] = {}
+        t0: dict[int, float] = {}
+        for page, idx in batch:   # start every navigation of the batch; each page loads while the next is started
+            t0[idx] = time.monotonic()
+            try:
+                page.goto(to_url(work[idx]), wait_until="commit", timeout=60000)
+                started[idx] = None
+            except Exception as exc:
+                started[idx] = exc
+        ready: list = []   # (page, idx) loaded with fonts settled, measured after the batch's quiet time
+        for page, idx in batch:
+            try:
+                nav_error = started[idx]
+                if nav_error is not None:
+                    # a refused or failed navigation is followed by Chromium's own error page; let it land, or it
+                    # interrupts this page's NEXT navigation (measured: the target after a dead URL lost its row)
+                    try:   # the previous document still counts as loaded, so wait for the error page's own URL
+                        page.wait_for_url(lambda u: u.startswith("chrome-error:"), wait_until="load", timeout=3000)
+                    except Exception:
+                        pass
+                    raise nav_error
+                left_ms = max(1000.0, 60000 - (time.monotonic() - t0[idx]) * 1000)   # one 60 s budget per page
+                page.wait_for_load_state("load", timeout=left_ms)
+                fonts = settle(page)
+                if fonts in ("timeout", "loading"):
+                    raise FontsPending(f"web fonts still loading after {FONTS_WAIT_MS} ms; widths not measurable")
+                ready.append((page, idx))
+            except Exception as exc:
+                measured.append((idx, None, exc))
+        if ready:
+            ready[0][0].wait_for_timeout(QUIET_MS)   # once per batch: every page in it has had its fonts AND this long
+        for page, idx in ready:
+            try:
+                measured.append((idx, page.evaluate(PHONE_JS, opts), None))
+            except Exception as exc:
+                measured.append((idx, None, exc))
+    measured.sort(key=lambda m: m[0])   # error rows and measured rows of a batch were appended in two passes
+    for idx, meas, failure in measured:
+        t = work[idx]
         is_ctl = idx < n_ctl   # a fixture passed as a target is measured as a target, not counted as a control twice
         try:
-            page.goto(to_url(t), wait_until="load", timeout=60000)
-            page.wait_for_timeout(150)
-            meas = page.evaluate(PHONE_JS, opts)
+            if failure is not None or meas is None:
+                raise failure or RuntimeError("no measurement")
             meas["unloaded"] = (meas.get("unloaded") or []) + missing_file_sheets(meas.get("sheets") or [])
             v = phone_verdict(meas, reg, None if is_ctl else forced_class)
             err = None
@@ -385,7 +452,9 @@ MEASURE_JS = r"""(opts) => {
   }
   // Every marked rail counts (before 2026-10-31 only the FIRST one did, and only as a right edge:
   // a left toc rail + centred prose + marked right gutter could not be described; PersonalSite).
-  const railRects = Array.from(document.querySelectorAll('[data-rail], #rail')).map(e => e.getBoundingClientRect());
+  // Only elements inside <body> are rail columns: a shell may put data-rail on <html> as a MODE switch
+  // (research-site-shell SH-25 `<html data-rail="lean">`), and the root's rect read as a full-width left rail (void L 0).
+  const railRects = Array.from(document.querySelectorAll('body [data-rail], #rail')).map(e => e.getBoundingClientRect());
   const painted = s => (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent')
                        || parseFloat(s.borderLeftWidth) > 0 || parseFloat(s.borderRightWidth) > 0;
   const ownText = el => Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent.trim().length > 0);
@@ -1220,6 +1289,7 @@ def gate_paths(targets, viewports=None, forced_class=None, reg=None, controls=Tr
                 page.route("http://**", route_local_only); page.route("https://**", route_local_only)
                 try:
                     page.goto(to_url(t), wait_until="load", timeout=60000)
+                    page.evaluate(FONTS_READY_JS, FONTS_WAIT_MS)   # fonts first, bounded (the wait below alone raced late fonts, see settle)
                     page.wait_for_timeout(300)
                     # a control keeps its own class: forcing --class onto it voids every forced run
                     forced = None if is_ctl else forced_class

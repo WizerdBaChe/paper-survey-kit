@@ -1,0 +1,101 @@
+/* step-player.css - look of <step-walkthrough>. Tokens follow surface-v1:
+   var(--sp-own, var(--av-shared, #literal)). Figure state colours are --sp-state-*. */
+step-walkthrough {
+  --sp-fg: var(--av-fg, #1f2430);
+  --sp-fg-muted: var(--av-fg-muted, #5b6474);
+  --sp-bg: var(--av-surface, #f6f7f9);
+  --sp-border: var(--av-border, #d6dae2);
+  --sp-accent: var(--av-accent, #2f6df6);
+  --sp-accent-fg: var(--av-accent-fg, #ffffff);
+  --sp-radius: var(--av-radius, 8px);
+  --sp-duration: 250ms;
+  --sp-state-on: #2e9e5b;
+  --sp-state-off: #b9bfca;
+  --sp-state-active: #2f6df6;
+  --sp-state-blocked: #d23c3c;
+  --sp-state-warn: #e0a100;
+  --sp-state-on-fill: #dff3e7;
+  --sp-state-off-fill: #eef0f3;
+  --sp-state-active-fill: #e4ecfe;
+  --sp-state-blocked-fill: #fbe3e3;
+  --sp-state-warn-fill: #fdf0cc;
+  display: block;
+  color: var(--sp-fg);
+  font-family: inherit;
+  max-width: 100%;
+  outline: none;
+}
+step-walkthrough:focus-visible { box-shadow: 0 0 0 2px var(--sp-accent); border-radius: var(--sp-radius); }
+
+step-walkthrough .sp-tabs { display: flex; flex-wrap: wrap; gap: .375rem; margin-bottom: .75rem; }
+step-walkthrough .sp-tab,
+step-walkthrough .sp-btn,
+step-walkthrough .sp-speed {
+  font-family: inherit;
+  font-size: .875rem;
+  color: var(--sp-fg);
+  background: var(--sp-bg);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  padding: .375rem .75rem;
+  cursor: pointer;
+}
+step-walkthrough .sp-tab[aria-selected="true"] { background: var(--sp-accent); color: var(--sp-accent-fg); border-color: var(--sp-accent); }
+step-walkthrough .sp-btn:disabled { opacity: .4; cursor: default; }
+
+/* --sp-figure-min-width (default 0): a host whose figure is unreadable when shrunk sets a
+   floor; below it the stage scrolls sideways instead of shrinking the labels. */
+step-walkthrough .sp-stage { display: flex; justify-content: center; overflow-x: auto; }
+step-walkthrough .sp-stage > [data-sp-figure] { max-width: 100%; min-width: var(--sp-figure-min-width, 0); height: auto; flex: none; }
+@supports (justify-content: safe center) { step-walkthrough .sp-stage { justify-content: safe center; } }
+
+/* Figure states. A step names ids; anything unnamed keeps the host's own look.
+   A shape gets a soft tint fill and a strong outline, so the host's dark labels on it
+   stay legible; a line takes the strong colour (rule below). */
+step-walkthrough [data-sp-state] { stroke-width: 2.5; }
+step-walkthrough [data-sp-state="on"]      { fill: var(--sp-state-on-fill);      stroke: var(--sp-state-on); }
+step-walkthrough [data-sp-state="off"]     { fill: var(--sp-state-off-fill);     stroke: var(--sp-state-off); opacity: .7; }
+step-walkthrough [data-sp-state="active"]  { fill: var(--sp-state-active-fill);  stroke: var(--sp-state-active); }
+step-walkthrough [data-sp-state="blocked"] { fill: var(--sp-state-blocked-fill); stroke: var(--sp-state-blocked); stroke-dasharray: 5 3; }
+step-walkthrough [data-sp-state="warn"]    { fill: var(--sp-state-warn-fill);    stroke: var(--sp-state-warn); }
+/* A line keeps fill:none even when its state colours it. */
+step-walkthrough line[data-sp-state], step-walkthrough polyline[data-sp-state],
+step-walkthrough path[data-sp-line][data-sp-state] { fill: none; stroke-width: 4; }
+
+/* Motion tiers. static = no transition (the basic tier); transition = the upgrade.
+   data-sp-motion is set by the element and already folds in prefers-reduced-motion. */
+step-walkthrough[data-sp-motion="transition"] [data-sp-figure] * {
+  transition: fill var(--sp-duration) ease, stroke var(--sp-duration) ease, opacity var(--sp-duration) ease,
+              transform var(--sp-duration) ease;
+}
+/* visible channel: data-sp-hidden in the host markup = hidden in the base look. */
+step-walkthrough [data-sp-figure] [data-sp-hidden] { visibility: hidden; opacity: 0; }
+step-walkthrough[data-sp-motion="static"] [data-sp-figure] * { transition: none; }
+
+step-walkthrough .sp-caption { margin-top: .75rem; min-height: 4.5em; }
+step-walkthrough .sp-count { font-size: .8125rem; color: var(--sp-fg-muted); }
+step-walkthrough .sp-text { margin: .25rem 0; line-height: 1.6; }
+step-walkthrough .sp-verdict { margin: .25rem 0; font-weight: 600; }
+step-walkthrough .sp-evidence {
+  display: inline-block; font-size: .75rem; font-weight: 400; color: var(--sp-fg-muted);
+  border: 1px solid var(--sp-border); border-radius: 3px; padding: 0 .375rem; vertical-align: .1em;
+}
+step-walkthrough .sp-choices { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin: .375rem 0; }
+step-walkthrough .sp-choices[hidden] { display: none; }
+step-walkthrough .sp-choose { font-size: .8125rem; color: var(--sp-fg-muted); }
+step-walkthrough .sp-choice { border-color: var(--sp-accent); }
+step-walkthrough .sp-views:empty { display: none; }
+step-walkthrough .sp-controls { display: flex; align-items: center; gap: .375rem; margin-top: .5rem; }
+step-walkthrough .sp-speed { margin-left: auto; padding: .3rem .5rem; }
+
+step-walkthrough .sp-error {
+  border: 1px solid var(--sp-state-blocked); border-radius: var(--sp-radius);
+  padding: .75rem 1rem; color: var(--sp-fg); background: #fdf1f1;
+}
+step-walkthrough .sp-error ul { margin: .5rem 0 0; padding-left: 1.25rem; }
+step-walkthrough[data-sp-error] [data-sp-figure] { display: none; }
+
+@media (pointer: coarse) {
+  step-walkthrough .sp-speed { font-size: 16px; }
+  step-walkthrough .sp-btn { min-width: 44px; min-height: 44px; }
+}

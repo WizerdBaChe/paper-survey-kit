@@ -1,5 +1,5 @@
 {
-  "schema": "explainer/2",
+  "schema": "explainer/3",
   "meta": {
     "title": "說明型交付物怎麼產生",
     "subtitle": "內容寫一次，載體由轉接器機械產出",
@@ -73,6 +73,49 @@
         {"type": "code", "lang": "powershell", "caption": "檢查成品有沒有被手改的指令範例", "text": "Set-Location \"$HOME\\Documents\\說明頁\"\npython build.py check 說明.html --content 說明.explainer.json   # 結果是 ok 才算數"},
         {"type": "callout", "kind": "note", "text": "使用者明確指定其他做法時（例如一次性的手繪頁），照使用者的指定。"},
         {"type": "para", "text": "這份範例本身就是用這套流程產生的：同一份內容同時建成網頁與簡報。"}
+      ]
+    },
+    {
+      "id": "walk",
+      "heading": "一份成品怎麼產生（逐步看）",
+      "summary": "同一張圖從頭用到尾，每一步只改圖上的狀態；到關卡時可以選結果。",
+      "blocks": [
+        {"type": "para", "text": "下面這張圖一步一步走過一次建置。到了關卡，可以選「全部通過」或「有一關沒過」，看兩種結果各會怎樣。"},
+        {"type": "walkthrough", "id": "build-flow", "figure": "sample-walkthrough.svg",
+         "alt": "四個方塊由左到右：內容檔、檢查、關卡、成品。一個圓點沿上方的線往右移動，下方進度條跟著變長，通過時成品右上方出現印記。",
+         "caption": "網頁版可以按上一步、下一步或自動播放；簡報版每一步一頁。",
+         "data": {
+           "format": "walkthrough/2",
+           "requires": ["at", "level", "text", "visible", "choice"],
+           "scenarios": [
+             {"id": "build", "label": "建置一份成品",
+              "steps": [
+                {"text": "內容檔是唯一的來源：要講什麼都寫在這裡。",
+                 "figure": {"st-content": "active", "token": {"at": {"path": "track", "f": 0.067}}, "bar": {"level": 0}, "note": {"text": "還沒開始"}}},
+                {"text": "先檢查內容：格式、詞彙標記、圖檔都要對得上。", "evidence": "checked",
+                 "figure": {"st-content": "on", "st-check": "active", "token": {"at": {"path": "track", "f": 0.356}}, "bar": {"level": 0.33}, "note": {"text": "檢查內容中"}}},
+                {"id": "gates", "text": "轉成載體之後跑關卡。每一關都通過了嗎？",
+                 "figure": {"st-content": "on", "st-check": "on", "st-gates": "active", "token": {"at": {"path": "track", "f": 0.644}}, "bar": {"level": 0.66}, "note": {"text": "跑關卡中"}},
+                 "choices": [{"label": "全部通過", "to": "pass"}, {"label": "有一關沒過", "to": "fail"}]},
+                {"id": "pass", "text": "全部通過，才蓋上產生印記，換上正式檔名。", "evidence": "checked", "end": true,
+                 "verdict": {"status": "ok", "text": "成品可以交出去。", "evidence": "checked"},
+                 "figure": {"st-content": "on", "st-check": "on", "st-gates": "on", "st-out": "on", "token": {"at": {"path": "track", "f": 0.933}}, "bar": {"level": 1}, "stamp": {"visible": true}, "note": {"text": "已蓋印記"}}},
+                {"id": "fail", "text": "有一關沒過：不蓋印記，原本的成品原封不動。", "evidence": "checked", "end": true,
+                 "verdict": {"status": "warn", "text": "先修內容或載體，再重建一次。", "evidence": "checked"},
+                 "figure": {"st-content": "on", "st-check": "on", "st-gates": "blocked", "st-out": "off", "token": {"at": {"path": "track", "f": 0.644}}, "bar": {"level": 0.66}, "note": {"text": "沒有蓋印記"}}}
+              ]},
+             {"id": "edit", "label": "手改成品之後",
+              "verdict": {"status": "fail", "text": "檢查判定「被改過」：回去改內容檔，再重建。", "evidence": "checked"},
+              "steps": [
+                {"text": "成品原本有印記。",
+                 "figure": {"st-out": "on", "token": {"at": {"path": "track", "f": 0.933}}, "bar": {"level": 1}, "stamp": {"visible": true}, "note": {"text": "已蓋印記"}}},
+                {"text": "有人直接打開成品，改了一個字。",
+                 "figure": {"st-out": "warn", "token": {"at": {"path": "track", "f": 0.933}}, "bar": {"level": 1}, "stamp": {"visible": true}, "note": {"text": "成品被手改"}}},
+                {"text": "再檢查一次：內容對不上印記，判成「被改過」。", "evidence": "checked",
+                 "figure": {"st-check": "active", "st-out": "blocked", "token": {"at": {"path": "track", "f": 0.356}}, "bar": {"level": 1}, "note": {"text": "判定：被改過"}}}
+              ]}
+           ]
+         }}
       ]
     }
   ]

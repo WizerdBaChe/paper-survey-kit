@@ -36,6 +36,9 @@ Rules only on what it can DETERMINE; judgment items are listed as TODO.
   V21 WARN  brief (S18, schema @5, 2026-09-14): every method answers a question and is named up front; verdicts carry judged_by
   V22 WARN  figure reading (S19): figure pages carry look / see / means (+ against on Results) and spoken deixis
   V23 WARN  narrative flow (S20): asks / bridge in notes / takeaway; no recited highlight; key point spoken at the close (round 7); story_arc
+  V24 WARN  Result numbers (S21, schema @7, 2026-12-07): declared in onepage.numbers[] with the profile's conditions, printed behind their evidence tag
+  V25 WARN  Conclusion adjectives (S22, @7): a number within 30 chars or an author-claim marker
+  V26 WARN  profile slots (S23, @7 story mode): each slot has a tile or a slots_missing row with a why
 Usage: python verify_story.py <run_dir> [--json]      exit 0 clean/WARN · 2 any FAIL
        python verify_story.py --selftest              V7 positive and negative controls
 """
@@ -304,9 +307,10 @@ def main(argv=None):
     R.s13_drift_checklist(story, G); R.s4c_figure_kinds(story, G); R.s14_stray_script(story, G)
     G2 = R.Gates(); R.s15_bindings(story, G2); R.s16_description(story, G2)
     R.s18_brief(story, G2); R.s19_figure_reading(story, G2); R.s20_flow(story, G2)
+    R.s21_numbers(story, G2); R.s22_adjectives(story, G2); R.s23_slots(story, G2)   # story@7 (round 10, 2026-12-07)
     for g, s, m in G.rows + G2.rows:
         add({"S10": "V11", "S11": "V12", "S12": "V13", "S4b": "V14", "S13": "V15", "S4c": "V16", "S14": "V17", "S15": "V19", "S16": "V20",
-             "S18": "V21", "S19": "V22", "S20": "V23"}[g], "INFO" if s == "SKIP" else s, m)
+             "S18": "V21", "S19": "V22", "S20": "V23", "S21": "V24", "S22": "V25", "S23": "V26"}[g], "INFO" if s == "SKIP" else s, m)
     # V18 necessity / dead_ends (D-31, 2026-09-03; measurement plan in paper-distill/evals/measurement-plan-new-fields-2026-09-03.md)
     mc = (story.get("axis") or {}).get("method_choice") or {}
     nec, de = mc.get("necessity"), mc.get("dead_ends")

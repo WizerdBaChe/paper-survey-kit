@@ -1,0 +1,84 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "$id": "paper-story/survey@1",
+ "title": "paper-story survey.json",
+ "description": "A multi-paper survey (round 10, user ruling 2026-12-07, design 設計_呈現形式軸與survey層頁面_20261207.md §3.3). Read by lab_deck.py --survey and story_explainer.py --survey. selection = the criteria and the grouping (page #5), comparison = the comparison table with an optional our_row (page #4). venue default prints both as pages (selection after the cover, comparison after the last paper, before Relations); venue lab-meeting prints neither: criteria + grouping go to the cover notes, the table to the last paper page's notes (gate L15). Every text may be a plain string or {en, zh}: lab slides print en, notes and the class-A explainer print zh (fallback: the other one).",
+ "type": "object",
+ "required": ["schema", "title", "runs", "selection", "comparison"],
+ "definitions": {
+  "text": {
+   "oneOf": [
+    {"type": "string", "minLength": 1},
+    {"type": "object", "properties": {"en": {"type": "string"}, "zh": {"type": "string"}}, "anyOf": [{"required": ["en"]}, {"required": ["zh"]}]}
+   ]
+  },
+  "cell": {
+   "description": "one comparison cell: the printed text and the quantity it measures. INV-S2: a cell whose quantity differs from its column's quantity prints 「不同量」/'different quantity' instead of the number",
+   "oneOf": [
+    {"$ref": "#/definitions/text"},
+    {"type": "object", "required": ["text"], "properties": {"text": {"$ref": "#/definitions/text"}, "quantity": {"type": "string"}, "locator": {"type": "string"}}}
+   ]
+  }
+ },
+ "properties": {
+  "schema": {"const": "paper-story/survey@1"},
+  "title": {"$ref": "#/definitions/text"},
+  "presenter": {"type": "string"},
+  "date": {"type": "string"},
+  "runs": {
+   "type": "array",
+   "minItems": 1,
+   "items": {"type": "string", "minLength": 1},
+   "description": "run folders, absolute or relative to survey.json; the deck orders them by selection.grouping (both venues)"
+  },
+  "selection": {
+   "type": "object",
+   "required": ["criteria", "grouping"],
+   "properties": {
+    "criteria": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/text"}},
+    "grouping": {
+     "type": "object",
+     "required": ["axis", "groups"],
+     "properties": {
+      "axis": {"$ref": "#/definitions/text"},
+      "groups": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "required": ["name", "runs"],
+        "properties": {
+         "name": {"$ref": "#/definitions/text"},
+         "runs": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "run folder names (the last path part of runs[])"},
+         "shared_limit": {"$ref": "#/definitions/text"}
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "comparison": {
+   "type": "object",
+   "required": ["rows"],
+   "properties": {
+    "columns": {
+     "type": "array",
+     "minItems": 1,
+     "description": "absent keys fall back to the intersection of the papers' profile comparison_columns (references/presentation-profiles.md); a column's quantity is what every cell in it must measure",
+     "items": {"type": "object", "required": ["key", "label"], "properties": {"key": {"type": "string"}, "label": {"$ref": "#/definitions/text"}, "quantity": {"type": "string"}}}
+    },
+    "rows": {
+     "type": "array",
+     "items": {"type": "object", "required": ["run", "values"], "properties": {"run": {"type": "string"}, "values": {"type": "object", "additionalProperties": {"$ref": "#/definitions/cell"}}}}
+    },
+    "our_row": {
+     "type": "object",
+     "required": ["label", "values"],
+     "description": "INV-S1: printed only with a source (the project's facts file); no source, or a source path that does not exist, and the row is not printed — never estimated",
+     "properties": {"label": {"$ref": "#/definitions/text"}, "values": {"type": "object", "additionalProperties": {"$ref": "#/definitions/cell"}}, "source": {"type": "string"}}
+    }
+   }
+  }
+ }
+}

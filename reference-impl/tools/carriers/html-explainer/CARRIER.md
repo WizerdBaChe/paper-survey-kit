@@ -38,6 +38,7 @@ classes with other carriers).
 | `metrics` | `div.metrics > div.metric` (value in `.val`, `.mu` unit, `.ml` label, `.mn` note) |
 | `quote` | `blockquote.quote > p` + `footer` (source) |
 | `code` (explainer/2) | `div.codeblock` > optional `div.codecap` (caption, inline markup allowed) + `div.codebar` (`span.codelang` = `lang`, `button.copy-feedback-button[hidden]`) + `pre[tabindex=0] > code[.language-<lang>]`. The code text is LITERAL: HTML-escaped only (`[` written as `&#91;` so a literal `[[g:x]]` is not read as a leftover marker), never passed through `common/inline.py`. `pre` is `overflow-x:auto; max-width:100%`, so a long line scrolls inside its own box and never widens the page (checked at 375 px). Monospace at the existing 14 px meta tier (literal code is the prose rule's monospace exception). The copy asset (CSS + module script) is inlined only when the content has a `code` block |
+| `walkthrough` (explainer/3) | `figure.wt#wt-<id>` > `step-walkthrough[data-wt][motion=transition][storage-key]` holding the data island (`player_data`: page-language labels filled in), the live SVG (`data-sp-figure`, `role=img`, `aria-label` = `alt`; its own `<style>` rules prefixed with `step-walkthrough[data-wt=<id>]`) and `div.wt-fallback` (every step of every scenario as a baked still in reading order, `ol.wt-steps > li#wt-<id>-<s>-<n>`, a choice as links 「label → 第 n 步」, the verdict line); then `<figcaption>` = caption. The player (AssetVault step-player, vendored once in `common/vendor/step-player`) is inlined once per page. Without scripts, when the player refuses the data, and in print, the fallback shows; with the player built it is hidden (`:defined`). A figure id equal to a page id (`SHELL_IDS`, section ids) is refused at render |
 | `**bold**` | `<b>` |
 | `[[g:id]]` | `span.sym[tabindex=0][data-key]` showing the term; card from `SITE_SYMS` |
 | `[[r:id]]` | `span.ref[tabindex=0][data-key]` showing the label; card from `SITE_REFS` |
@@ -108,6 +109,11 @@ vendor integrity, escaping; negative controls: page class removed, leftover `[[g
 deleted section -> `structure` False; left-anchored 560 px painted blocks -> `fill_gate` False; 640 px
 capped `<main>` -> `main_fill` False). The width tests drive headless Chromium and take about 50 s.
 
+Page self-read screenshots: a plain full-page shot shows blank chapters, because the shell renders off-screen
+chapters lazily (`content-visibility:auto`). Use `node ~/.claude/tools/ui-shot/scripts/carrier_fullpage.cjs
+<file-url> <out.png> <width> <height>`: it forces the chapters visible, shoots, and prints section heights, phone
+overflow (`scrollWidth`) and console errors. The Browser pane and the playwright-headless MCP refuse `file://`.
+
 ## Change log
 
 - v1 (2026-10-09): first build — shell vendored from research-site-shell@810a93e, explainer/1 mapping, rail summary/takeaways extension, gates `fill_gate` + `main_fill` + `structure`, tests with negative controls.
@@ -124,6 +130,10 @@ capped `<main>` -> `main_fill` False). The width tests drive headless Chromium a
 - v11 (2026-11-04): consumes `explainer/2`; new block `code` (literal monospace `pre > code` in a bordered, horizontally scrolling box, optional caption and `lang` label) with a copy button taken from the AssetVault asset `copy-feedback-button` (vendored, declared in `asset-choices.json`, inlined verbatim as a module script). Copy CSS/JS and the code-block CSS are emitted only when the content has a `code` block, so explainer/1 content builds the page it built at v10 (the stamp's version number aside). Tests: literal byte-exact after HTML-unescape plus a mutant renderer that applies inline markup (must fail the same assertion), v1 fixture still builds, v1 content carrying a code block is refused. Card header corrected (it still said 9 while the registry said 10).
 
 - v12 (2026-11-16): two menus from fields the content already has, no schema change (user ruling D4, R24 cross-domain borrow): a START guide (route: headings + summaries, links, no answers) under the title block and an END overview section 「全貌：帶回去用」 (purpose + every section's takeaways as cards) before the glossary, both only when the content has 2+ sections. `structure` gate admits at most one `overview` section. Tests: guide carries no takeaway, overview carries every takeaway, one-section content builds neither (sample (1,1) vs (0,0)), a second overview section fails `structure`.
+
+- v13 (2026-12-02): consumes `explainer/3`; new block `walkthrough` (mapping row above), user rulings of that round (carriers swap fast; flows are graphs, not only linear). Steps are drawn by the vault player itself (`common/walkthrough.snapshots`), so the fallback, the deck and the live page cannot disagree on what a step shows. New gate `walkthrough`: with scripts the player builds, one tab per scenario, fallback hidden; without scripts the fallback shows one item per step. Tests `tests/test_walkthrough_gate.py`: good file passes; an unknown format (player refuses), a removed fallback step (7 vs 8) and a removed hide rule each fail with a changed detail; a figure id clashing with the shell is refused; figure CSS is scoped and an @-rule refused.
+- v14 (2026-12-02): fix found by looking at the v13 page: the figure-CSS scope added specificity, so the figure's own `.box{fill}` beat the player's state colours on the live page only (stills were right). The scope is now `:where(step-walkthrough[data-wt="<id>"])` (zero specificity) and the stills are taken from the same scoped figure. `walkthrough` gate adds a parity check: for the first step of each scenario, live computed fill/stroke/visibility/opacity must equal its still's twin element. Control d in `tests/test_walkthrough_gate.py` (scope without `:where`) fails with "live differs from still".
+- v15 (2026-12-08): fix found by a page self-read at 375 px (TI review-reply teaching page): a bare reference URL in `ol.refs` did not wrap and pushed the document 68 px wider than the phone viewport. `ol.refs a{overflow-wrap:anywhere;}`. No gate measures document overflow at the phone viewport yet; that is a `fill_gate` candidate, not built here.
 
 ## Maintenance
 

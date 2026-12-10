@@ -44,5 +44,10 @@
       },
       "taken": "2026-11-04"
     }
+  },
+  "deferred": {
+    "ruling": "user 2026-12-02 「筆記再說」 on the research-site-shell theme-layer pull (AssetVault docs/DESIGN.md v4.4.20: school-template / Obsidian / html-explainer copies stay behind; defaults equal the old look)",
+    "pin": "7da27c9bfefb95bd800d429e90173d39f66dfe42",
+    "at": "2026-12-03"
   }
 }

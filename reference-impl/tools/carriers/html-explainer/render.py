@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE.parent) not in sys.path:
     sys.path.insert(0, str(HERE.parent))
-from common import inline  # noqa: E402
+from common import inline, walkthrough  # noqa: E402
 
 VENDOR = HERE / "vendor"
 PAGE_CLASS = "document-long"
@@ -71,6 +71,7 @@ dl.gl dd{margin:2px 0 0;}
 ol.refs{padding-left:1.6em;margin:12px 0;}
 ol.refs li{scroll-margin-top:16px;}
 ol.refs .rl{font-weight:700;}
+ol.refs a{overflow-wrap:anywhere;}
 .guide{margin:14px 0 22px;padding:10px 14px 12px;border:1px solid var(--line);}
 .guide .gtag{font-family:var(--sans);font-weight:700;font-size:var(--pdl-meta,14px);color:var(--muted);margin-bottom:4px;}
 .guide ol{margin:0;padding-left:1.6em;}
@@ -100,6 +101,28 @@ CODE_CSS = """\
 .codeblock .copy-feedback-button{padding:4px 14px;border-radius:4px;font-family:var(--sans);font-size:var(--pdl-meta,14px);}
 .codeblock pre{margin:0;padding:10px 12px 12px;overflow-x:auto;max-width:100%;white-space:pre;tab-size:4;border-top:1px solid var(--line);}
 .codeblock code{font-family:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;font-size:var(--pdl-meta,14px);line-height:1.5;}
+"""
+
+# Walkthrough blocks (carrier layer; the player's own CSS is the vendored asset in common/vendor/step-player).
+# The fallback (every step as a still) shows without scripts, when the player refuses the data, and in print.
+WALK_CSS = """\
+/* html-explainer walkthrough block (carrier layer) */
+figure.wt{margin:18px 0;}
+figure.wt step-walkthrough{--sp-figure-min-width:520px;}
+step-walkthrough:not(:defined) > [data-sp-figure]{display:none;}
+step-walkthrough:defined:not([data-sp-error]) .wt-fallback{display:none;}
+.wt-ftag{font-size:var(--pdl-meta,14px);color:var(--muted);margin:4px 0 8px;}
+.wt-sclabel{font-weight:600;margin:10px 0 4px;}
+.wt-steps{padding-left:1.4em;}
+.wt-steps li{margin:0 0 14px;}
+.wt-fig svg{width:100%;max-width:640px;height:auto;display:block;}
+.wt-text,.wt-choices,.wt-verdict{margin:4px 0;}
+.wt-choices a{margin-right:12px;}
+.wt-verdict{font-weight:600;}
+@media print{
+  figure.wt step-walkthrough > :not(.wt-fallback){display:none !important;}
+  figure.wt .wt-fallback{display:block !important;}
+}
 """
 
 # Copy buttons of `code` blocks: the AssetVault asset copy-feedback-button (vendored, inlined verbatim as a
@@ -269,7 +292,54 @@ def _block(block, content_dir, sid, state, ctx):
         return f'<blockquote class="quote"><p>{ctx.inl(block["text"])}</p>{src}</blockquote>'
     if t == "code":
         return _code(block, ctx)
+    if t == "walkthrough":
+        return _walkthrough(block, content_dir, state, ctx)
     raise ValueError(f"unknown block type {t!r}")
+
+
+# ids the page itself uses; a walkthrough figure id equal to one would break the shell or the player
+SHELL_IDS = {"side", "rail", "railhead", "railbody", "hint", "gloss", "glosslist", "refcard", "pins", "backpill",
+             "previews", "rail-data", OVERVIEW_SID, GLOSSARY_SID, REFS_SID}
+
+
+def _walkthrough(block, content_dir, state, ctx):
+    """A `walkthrough` block: the AssetVault step-player element (vendored in common/, inlined once per page)
+    over the block's SVG figure, with a static fallback of every step (baked by common/walkthrough.snapshots,
+    i.e. by the player itself). Without scripts, or when the player refuses the data, the fallback shows."""
+    wid, lang = block["id"], state["lang"]
+    svg_text = walkthrough.read_figure(block, content_dir)
+    clash = sorted(set(walkthrough.figure_ids(svg_text)) & (SHELL_IDS | state["section_ids"]))
+    if clash:
+        raise ValueError(f"walkthrough {wid}: figure ids {clash} are also page ids; rename them in the figure")
+    live = walkthrough.scoped_figure(svg_text, walkthrough.scope_selector(wid)).replace(
+        "<svg data-sp-figure", f'<svg data-sp-figure role="img" aria-label="{esc(block["alt"])}"', 1)
+    island = _json_for_script(walkthrough.player_data(block, lang))
+    L, W = walkthrough.labels(lang, block["data"]), walkthrough.words(lang)
+    scen_html = []
+    for si, sc in enumerate(state["snaps"][wid], 1):
+        anchor = lambda n: f"wt-{wid}-{si}-{n}"
+        mark = {"ok": "✅", "warn": "⚠️", "fail": "❌"}.get(str((sc.get("verdict") or {}).get("status", "")), "")
+        items = []
+        for st in sc["steps"]:
+            bits = [f'<div class="wt-fig">{st["svg"]}</div>', f'<p class="wt-text">{esc(st["text"])}</p>']
+            if st["choices"]:
+                links = "".join(f'<a href="#{anchor(c["n"])}">{esc(c["label"])} {esc(W["goto"].format(n=c["n"]))}</a>'
+                                for c in st["choices"])
+                bits.append(f'<p class="wt-choices">{esc(L["choose"])} {links}</p>')
+            elif st["next_n"] is not None and st["next_n"] != st["n"] + 1:
+                bits.append(f'<p class="wt-choices"><a href="#{anchor(st["next_n"])}">{esc(W["goto"].format(n=st["next_n"]))}</a></p>')
+            if st["verdict"]:
+                bits.append(f'<p class="wt-verdict">{esc(L["verdict"])}{esc(st["verdict"]["text"])}</p>')
+            elif st["next_n"] is None and not st["choices"]:
+                bits.append(f'<p class="wt-verdict">{esc(W["end"])}</p>')
+            items.append(f'<li id="{anchor(st["n"])}" value="{st["n"]}">{"".join(bits)}</li>')
+        scen_html.append(f'<div class="wt-sc"><div class="wt-sclabel">{mark} {esc(sc["label"])}</div>'
+                         f'<ol class="wt-steps">{"".join(items)}</ol></div>')
+    fallback = (f'<div class="wt-fallback"><div class="wt-ftag">{esc(W["fallback"])}</div>{"".join(scen_html)}</div>')
+    cap = f'<figcaption>{ctx.inl(block["caption"])}</figcaption>' if block.get("caption") else ""
+    return (f'<figure class="wt" id="wt-{esc(wid)}"><step-walkthrough data-wt="{esc(wid)}" motion="transition" '
+            f'storage-key="explainer.walkthrough.interval"><script type="application/json">{island}</script>'
+            f'{live}{fallback}</step-walkthrough>{cap}</figure>')
 
 
 def _code(block, ctx):
@@ -286,8 +356,8 @@ def _code(block, ctx):
             f'<pre tabindex="0"><code{cls}>{text}</code></pre></div>')
 
 
-def _section(sec, content_dir, ctx):
-    state = {"fig": 0}
+def _section(sec, content_dir, ctx, page):
+    state = {"fig": 0, **page}
     parts = [f'<section class="ch" id="{esc(sec["id"])}" data-kind="content">', f"<h2>{ctx.inl(sec['heading'])}</h2>"]
     if sec.get("summary"):
         parts.append(f'<div class="chsub">{ctx.inl(sec["summary"])}</div>')
@@ -393,7 +463,10 @@ def render(content, content_dir, out_path):
     if menus:
         head_block.append(_guide(secs, ctx))
 
-    body_secs = [_section(s, content_dir, ctx) for s in secs]
+    wblocks = [(b["id"], b, content_dir) for s in secs for b in s["blocks"] if b["type"] == "walkthrough"]
+    page = {"lang": meta["lang"], "section_ids": {s["id"] for s in secs},
+            "snaps": walkthrough.snapshots(wblocks, meta["lang"]) if wblocks else {}}
+    body_secs = [_section(s, content_dir, ctx, page) for s in secs]
     if menus:
         body_secs.append(_overview_section(meta, secs, ctx))
     if content.get("glossary"):
@@ -412,11 +485,15 @@ def render(content, content_dir, out_path):
     has_code = any(b["type"] == "code" for s in secs for b in s["blocks"])
     css_copy = _vendor("copy-feedback-button.css") + "\n" + CODE_CSS if has_code else ""
     js_copy = _vendor("copy-feedback-button.js") + CODE_MOUNT_JS if has_code else ""
-    if ("</style" in (css_site + css_prose + CARRIER_CSS + css_copy).lower()
-            or "</script" in (js_site + RAIL_JS + js_copy).lower()):
+    css_wt = walkthrough.player_css() + "\n" + WALK_CSS if wblocks else ""
+    js_wt = walkthrough.player_js() if wblocks else ""
+    if ("</style" in (css_site + css_prose + CARRIER_CSS + css_copy + css_wt).lower()
+            or "</script" in (js_site + RAIL_JS + js_copy + js_wt).lower()):
         raise ValueError("inlined asset contains a closing style/script tag; refusing to build a broken page")
     copy_style = f"<style>\n{css_copy}</style>\n" if has_code else ""
     copy_script = f'<script type="module">\n{js_copy}</script>\n' if has_code else ""
+    copy_style += f"<style>\n{css_wt}</style>\n" if wblocks else ""
+    copy_script += f"<script>\n{js_wt}</script>\n" if wblocks else ""
 
     doc = f"""<!doctype html>
 <html lang="{esc(meta['lang'])}" data-page-class="{PAGE_CLASS}" data-audience="{esc(meta['audience'])}">

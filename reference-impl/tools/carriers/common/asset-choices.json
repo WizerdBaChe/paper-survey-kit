@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 2,
+  "assets": {
+    "step-player": {
+      "source": "asset",
+      "mode": "sync",
+      "files": {
+        "step-player-model.js": {
+          "to": "vendor/step-player/step-player-model.js",
+          "base": "2c99584b0e"
+        },
+        "step-player.js": {
+          "to": "vendor/step-player/step-player.js",
+          "base": "2c99584b0e"
+        },
+        "step-player.css": {
+          "to": "vendor/step-player/step-player.css",
+          "base": "2c99584b0e"
+        }
+      },
+      "test": "python -X utf8 ../build.py selftest",
+      "taken": "2026-12-02"
+    }
+  }
+}

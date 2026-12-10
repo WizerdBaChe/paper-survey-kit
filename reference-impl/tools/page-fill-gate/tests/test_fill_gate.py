@@ -45,6 +45,20 @@ CASES = {
     # a fixed 1920 body, the case that read WARN at the 1920 viewport under the old |w - W| > 30 test
     "canvas fixed 1920x1080 body": ("canvas", "body{width:1920px;height:1080px;overflow:hidden;margin:0}",
         f"<h1>標題</h1>{TEXT}", "PASS"),
+    # article-column (2026-12-02): a 680px reading column inside a shell with a fixed left nav and a CLOSED right rail.
+    # Asserted values: void symmetry (centred) and reach (< 85 %, so document-long would FAIL the same page).
+    # The twin is the same column stuck to the left nav (mirrors fixtures/known-bad-article-left-stuck.html).
+    "article-column centred 680 beside left nav": ("article-column",
+        "#side{position:fixed;left:0;top:0;bottom:0;width:260px;background:#eee} main{margin-left:260px;padding:36px 20px} .col{max-width:680px;margin:0 auto}",
+        f"<nav id='side'>TOC</nav><main><div class='col'><h1>標題</h1>{TEXT}<div class='box'>note</div>{TEXT}</div></main>", "PASS"),
+    # The research-site shell writes <html data-rail="lean"> (a rail MODE, not a rail column): the gate must not read
+    # the root element as a marked rail. Asserted value: void L/R (before the fix 0/359 -> FAIL; after, symmetric).
+    "article-column centred, html carries data-rail": ("article-column data-rail=lean",
+        "#side{position:fixed;left:0;top:0;bottom:0;width:260px;background:#eee} main{margin-left:260px;padding:36px 20px} .col{max-width:680px;margin:0 auto}",
+        f"<nav id='side'>TOC</nav><main><div class='col'><h1>標題</h1>{TEXT}<div class='box'>note</div>{TEXT}</div></main>", "PASS"),
+    "article-column left-stuck 680 beside left nav": ("article-column",
+        "#side{position:fixed;left:0;top:0;bottom:0;width:260px;background:#eee} main{margin-left:260px;padding:36px 20px} .col{max-width:680px;margin:0}",
+        f"<nav id='side'>TOC</nav><main><div class='col'><h1>標題</h1>{TEXT}<div class='box'>note</div>{TEXT}</div></main>", "FAIL"),
     "document-short centred 900": ("document-short",
         ".wrap{max-width:900px;margin:0 auto;padding:40px 20px}",
         f"<main class='wrap'><h1>標題</h1>{TEXT}<div class='box'>note</div>{TEXT}</main>", "PASS"),
@@ -797,7 +811,10 @@ def check_loopback():
 
 def write_page(td, name, cls, css, body):
     p = pathlib.Path(td) / (re.sub(r"[^A-Za-z0-9._-]+", "_", name.replace("%", "pct")) + ".html")
-    attr = f' data-page-class="{cls}"' if cls else ""
+    # A class value may carry extra <html> attributes after a space: "article-column data-rail=lean".
+    cls, _, extra = (cls or "").partition(" ")
+    attr = (f' data-page-class="{cls}"' if cls else "") + "".join(
+        f' {k}="{v}"' for k, _, v in (a.partition("=") for a in extra.split()))
     p.write_text(BASE.format(attr=attr, title=name, css=css, body=body), encoding="utf-8")
     return str(p)
 
@@ -915,8 +932,103 @@ def main() -> int:
     failures += check_unitless_line_height_inherits()
     failures += check_width_status_paths()
     failures += check_phone_verdict()
+    failures += check_phone_settle_and_workers()
     print("\n".join(failures) if failures else "test_fill_gate: PASS (all classes two-sided, controls fired)")
     return 1 if failures else 0
+
+
+def _serve_late_font(delay: float):
+    """Loopback server: /late.html sets a class on `load` that applies a web font; /late.ttf answers after `delay` s.
+    With the font (size-adjust 400%) the nowrap line is ~800 px wide on a 375 px screen; with the fallback it fits."""
+    import http.server
+    import threading
+    import time
+    font = next((pathlib.Path(p).read_bytes() for p in ("C:/Windows/Fonts/arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf",
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") if pathlib.Path(p).is_file()), None)
+    if font is None:
+        return None
+    page = (b'<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">'
+            b"<style>@font-face{font-family:Late;src:url(/late.ttf);size-adjust:400%}body{margin:0;font:16px monospace}"
+            b"p{white-space:nowrap}.late p{font-family:Late,monospace}</style>"
+            b"<script>addEventListener('load',()=>document.documentElement.classList.add('late'))</script></head>"
+            b"<body><p>MMMMMMMMMMMMMMM</p></body></html>")
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.startswith("/late.ttf"):
+                time.sleep(delay); body, ct = font, "font/ttf"
+            else:
+                body, ct = page, "text/html"
+            self.send_response(200); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(body))); self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.handle_error = lambda *a: None   # a page navigated away mid-font aborts its socket
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def check_phone_settle_and_workers():
+    """Rung 0, two-sided: (1) a web font applied on `load` and served 1.5 s late must be waited for. The asserted value is
+    the overflow in px, and both sides must have MEASURED (a None is a miss, never a pass): settle() reads the real
+    ~426 px, the fixed 150 ms wait it replaced reads <= tolerance (the defective build, swapped in here); both values
+    are printed. (2) With the font wait bound below the font's delay, the row is the WARN "still loading" row with no
+    width (the bound fires; the same page measures with the real bound). (3) workers=3 returns the same rows, whole
+    dicts, in the same order as workers=1: shared controls, late-font pages that each read > 300 px, and a dead URL in
+    the middle whose row is the "could not measure" WARN in both runs."""
+    import socket
+    out = []
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("SKIP phone settle/workers: playwright missing"); return out
+    srv = _serve_late_font(1.5)
+    if srv is None:
+        print("SKIP phone settle/workers: no system font to serve"); return out
+    url = f"http://127.0.0.1:{srv.server_address[1]}/late.html"
+    with socket.socket() as s:   # a loopback port nothing listens on: the dead target
+        s.bind(("127.0.0.1", 0)); dead = f"http://127.0.0.1:{s.getsockname()[1]}/x.html"
+    tol = REG["defect_page_overflow"]["tolerance_px"]
+    real_settle, real_bound = fill_gate.settle, fill_gate.FONTS_WAIT_MS
+    try:
+        with sync_playwright() as pw:
+            b = pw.chromium.launch()
+            good = fill_gate.phone_rows(b, [url + "?good"], REG, controls=False)[0]["overflow_px"]
+            fill_gate.settle = lambda page: (page.wait_for_timeout(150), "loaded")[1]
+            try:
+                bad = fill_gate.phone_rows(b, [url + "?bad"], REG, controls=False)[0]["overflow_px"]
+            finally:
+                fill_gate.settle = real_settle
+            ok1 = good is not None and good > 300 and bad is not None and bad <= tol
+            print(f"{'ok  ' if ok1 else 'MISS'} phone late font: settle {good}px, fixed 150 ms {bad}px")
+            if not ok1:
+                out.append(f"late font: settle read {good}px (want > 300), fixed wait read {bad}px (want a measured value <= {tol})")
+            fill_gate.FONTS_WAIT_MS = 300
+            try:
+                r = fill_gate.phone_rows(b, [url + "?bound"], REG, controls=False)[0]
+            finally:
+                fill_gate.FONTS_WAIT_MS = real_bound
+            ok2 = r["status"] == "WARN" and r["overflow_px"] is None and any("still loading" in x for x in r["reasons"])
+            print(f"{'ok  ' if ok2 else 'MISS'} phone font wait bound: {r['status']} over={r['overflow_px']} {r['reasons'][:1]}")
+            if not ok2:
+                out.append(f"font wait bound: want a WARN 'still loading' row with no width, got {r['status']} {r['overflow_px']} {r['reasons']}")
+            targets = [str(fill_gate.FIXTURES / f) for f in fill_gate.PHONE_CONTROLS] + [url + "?a", dead, url + "?b"]
+            seq = fill_gate.phone_rows(b, targets, REG, controls=True, workers=1)
+            par = fill_gate.phone_rows(b, targets, REG, controls=True, workers=3)
+            late = [r for r in seq + par if r["target"].startswith(url)]
+            dead_rows = [r for r in seq + par if r["target"] == dead]
+            ok3 = (seq == par and len(late) == 4 and all((r["overflow_px"] or 0) > 300 for r in late)
+                   and len(dead_rows) == 2 and all(r["status"] == "WARN" and r["overflow_px"] is None for r in dead_rows))
+            print(f"{'ok  ' if ok3 else 'MISS'} phone workers=3 == workers=1 over {len(seq)} rows (late pages {[r['overflow_px'] for r in late]}, dead row WARN)")
+            if not ok3:
+                diff = [(a["target"], a["status"], a["overflow_px"], p["status"], p["overflow_px"]) for a, p in zip(seq, par) if a != p]
+                out.append(f"workers=3 vs workers=1: rows differ {diff[:3]}, late {[r['overflow_px'] for r in late]}, dead {[r['status'] for r in dead_rows]}")
+            b.close()
+    finally:
+        srv.shutdown(); srv.server_close()
+    return out
 
 
 def check_phone_verdict():
@@ -1117,6 +1229,10 @@ if pytest is not None:
 
     def test_phone_verdict_branch_table():
         assert check_phone_verdict() == []
+
+    def test_phone_waits_for_late_fonts_and_workers_keep_rows():
+        pytest.importorskip("playwright")
+        assert check_phone_settle_and_workers() == []
 
     def test_sibling_promotion_is_per_selector_and_off_by_default():
         pytest.importorskip("playwright")

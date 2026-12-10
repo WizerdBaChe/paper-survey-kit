@@ -36,13 +36,116 @@ CONTRACT_IDS = ("side", "rail", "railhead", "railbody", "hint", "gloss", "glossl
 
 def gates(out_path):
     out = []
-    for name, fn in (("fill_gate", _fill_gate), ("main_fill", _main_fill), ("structure", _structure)):
+    for name, fn in (("fill_gate", _fill_gate), ("main_fill", _main_fill), ("structure", _structure),
+                     ("walkthrough", _walkthrough)):
         try:
             ok, detail = fn(Path(out_path))
         except Exception as e:  # a gate that cannot run is a failed gate, never a silent pass
             ok, detail = False, f"gate crashed: {type(e).__name__}: {str(e)[:200]}"
         out.append((name, bool(ok), detail))
     return out
+
+
+_WT_PROBE = """() => [...document.querySelectorAll('step-walkthrough')].map(e => {
+  const data = JSON.parse(e.querySelector('script[type="application/json"]').textContent);
+  const fb = e.querySelector('.wt-fallback');
+  const live = e.querySelector('[data-sp-figure]');
+  return {
+    id: e.getAttribute('data-wt'),
+    scenarios: data.scenarios.length,
+    steps: data.scenarios.reduce((n, s) => n + s.steps.length, 0),
+    built: !!e.player, error: e.hasAttribute('data-sp-error'),
+    tabs: e.querySelectorAll('.sp-tab').length,
+    fallbackShown: !!fb && getComputedStyle(fb).display !== 'none',
+    fallbackSteps: fb ? fb.querySelectorAll('.wt-steps > li').length : 0,
+    liveShown: !!live && getComputedStyle(live).display !== 'none'
+  };
+})"""
+
+
+# Live figure vs its baked still, first step of every scenario: the stills (fallback and deck) are drawn in a
+# separate page, so a host-page rule that changes the live look (or a scoping that loses to it) shows up here.
+_WT_PARITY = """() => {
+  const props = ['fill', 'stroke', 'visibility', 'opacity'];
+  const out = [];
+  for (const e of document.querySelectorAll('step-walkthrough')) {
+    if (!e.player) continue;
+    const wid = e.getAttribute('data-wt');
+    e.setAttribute('data-sp-motion', 'static');            // no transition mid-read
+    const live = e.querySelector('[data-sp-figure]');
+    e.player.graph.scenarios.forEach((sc, i) => {
+      e.player.selectScenario(i);
+      const still = e.querySelector('#wt-' + wid + '-' + (i + 1) + '-1 svg');
+      if (!still) { out.push(wid + ' scenario ' + (i + 1) + ': no still'); return; }
+      for (const n of live.querySelectorAll('[id]')) {
+        const twin = still.querySelector('[id="' + wid + '-' + (i + 1) + '-1-' + n.id + '"]');
+        if (!twin) { out.push(wid + ' #' + n.id + ': missing in still'); continue; }
+        const a = getComputedStyle(n), b = getComputedStyle(twin);
+        for (const p of props) {
+          if (a.getPropertyValue(p) !== b.getPropertyValue(p))
+            out.push(wid + ' s' + (i + 1) + ' #' + n.id + ' ' + p + ': live ' + a.getPropertyValue(p) + ' vs still ' + b.getPropertyValue(p));
+        }
+      }
+    });
+    e.player.selectScenario(0);
+  }
+  return out;
+}"""
+
+
+def _walkthrough(path):
+    """Every <step-walkthrough> in the BUILT page, both ways a reader can get it.
+    Scripts on: the player built (no refusal), one tab per scenario, live figure shown, fallback hidden.
+    Scripts off: live figure hidden, fallback shown, one fallback item per step of the data.
+    Rung 0 (example check on this file); its known-bad control is tests/test_walkthrough_gate.py."""
+    text = path.read_text(encoding="utf-8")
+    if "<step-walkthrough" not in text:
+        return True, "no walkthrough block"
+    from playwright.sync_api import sync_playwright
+    bad, seen = [], []
+    with sync_playwright() as pw:
+        br = pw.chromium.launch()
+        try:
+            for js in (True, False):
+                ctx = br.new_context(java_script_enabled=js, viewport={"width": 1280, "height": 900})
+                pg = ctx.new_page()
+                pg.goto(path.resolve().as_uri())
+                if js:
+                    pg.wait_for_function("() => [...document.querySelectorAll('step-walkthrough')]"
+                                         ".every(e => e.player || e.hasAttribute('data-sp-error'))", timeout=15000)
+                    rows = pg.evaluate(_WT_PROBE)
+                    bad += [f"live differs from still: {m}" for m in pg.evaluate(_WT_PARITY)]
+                else:  # the probe itself needs script; run it from a fresh scripted page over the same DOM state
+                    rows = _probe_noscript(pg)
+                for r in rows:
+                    tag = f"{r['id']} ({'script' if js else 'no script'})"
+                    if js:
+                        if r["error"] or not r["built"]:
+                            bad.append(f"{tag}: player refused or did not build")
+                        if r["tabs"] != r["scenarios"]:
+                            bad.append(f"{tag}: {r['tabs']} tabs for {r['scenarios']} scenarios")
+                        if r["fallbackShown"] or not r["liveShown"]:
+                            bad.append(f"{tag}: fallback shown={r['fallbackShown']}, live figure shown={r['liveShown']}")
+                    else:
+                        if not r["fallbackShown"] or r["liveShown"]:
+                            bad.append(f"{tag}: fallback shown={r['fallbackShown']}, live figure shown={r['liveShown']}")
+                        if r["fallbackSteps"] != r["steps"]:
+                            bad.append(f"{tag}: fallback has {r['fallbackSteps']} steps, data has {r['steps']}")
+                    seen.append(r)
+                ctx.close()
+        finally:
+            br.close()
+    if bad:
+        return False, "; ".join(bad[:6])
+    n = len(seen) // 2
+    return True, (f"{n} walkthrough(s): player builds with scripts and matches its stills (first step of each "
+                  "scenario), every step shown as a still without")
+
+
+def _probe_noscript(pg):
+    """With scripts disabled page.evaluate still runs (it is the driver's, not the page's); custom elements
+    stay undefined, which is exactly the no-script reader's view."""
+    return pg.evaluate(_WT_PROBE)
 
 
 # fill_gate marks these in consistency_reasons: a FAIL it downgraded at an advisory viewport (a

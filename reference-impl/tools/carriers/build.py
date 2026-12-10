@@ -175,6 +175,16 @@ def selftest(quick=False):
         ("marker inside bold", lambda b: b["sections"][0]["blocks"][0].__setitem__("text", "**見 [[g:content]]**")),
         ("figure outside the content folder", lambda b: b["sections"][1]["blocks"][1].__setitem__("src", "../registry.png")),
         ("figure type not embeddable everywhere", lambda b: b["sections"][1]["blocks"][1].__setitem__("src", "x.svg")),
+        # explainer/3 walkthrough block (sections[4].blocks[1]); deep checks are the vendored player model's
+        ("walkthrough step naming an id the figure lacks",
+         lambda b: b["sections"][4]["blocks"][1]["data"]["scenarios"][0]["steps"][0]["figure"].__setitem__("no-such-id", "on")),
+        ("walkthrough requiring a plug-in no carrier registers",
+         lambda b: b["sections"][4]["blocks"][1]["data"]["requires"].append("blink")),
+        ("walkthrough step no reader can reach",
+         lambda b: b["sections"][4]["blocks"][1]["data"]["scenarios"][0]["steps"][2]["choices"][1].__setitem__("to", "pass")),
+        ("markup in walkthrough step text",
+         lambda b: b["sections"][4]["blocks"][1]["data"]["scenarios"][0]["steps"][0].__setitem__("text", "**粗**")),
+        ("walkthrough figure that is not SVG", lambda b: b["sections"][4]["blocks"][1].__setitem__("figure", "sample-figure.png")),
     ):
         bad = json.loads(json.dumps(data))
         mutate(bad)
@@ -216,6 +226,12 @@ def selftest(quick=False):
             img = fig_dir / "sample-figure.png"
             img.write_bytes(img.read_bytes() + b"\0")
             expect(f"{cid} changed figure -> stale", _stamp.check(out, content.load(fig_dir / SAMPLE.name)[1])[0], "stale")
+            wt_dir = tmp / f"wtfig-{cid}"
+            shutil.copytree(SAMPLE.parent, wt_dir, ignore=shutil.ignore_patterns("built"))
+            svg = wt_dir / "sample-walkthrough.svg"
+            svg.write_bytes(svg.read_bytes() + b"\n")
+            expect(f"{cid} changed walkthrough figure -> stale",
+                   _stamp.check(out, content.load(wt_dir / SAMPLE.name)[1])[0], "stale")
         if not quick:
             for cid in sorted(folders & set(reg)):
                 tdir = ROOT / cid / "tests"

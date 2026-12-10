@@ -39,6 +39,11 @@ only how and what is rejected by the gates (S2), not by taste.
   `keypoint_description` opens with the paper's own platform: in the round-3 readback
   (2026-09-04) a blind reader took the user's project (the presenter's own project) for the paper's
   substrate when the line listed them side by side.
+- **presentation profile (story@7, user ruling 2026-12-07)** — declared per paper after the N2 axis and before
+  tiles: `device` (a made / measured device or process) · `review` (its subject is other papers) · `generic`
+  (anything else, or unsure); drafts `empirical-data` / `ml-pipeline` only by name. The profile sets the tile
+  steps, table labels, number conditions and evidence tags; a slot this paper lacks goes to
+  `presentation.slots_missing` with a why, never filled (`references/presentation-profiles.md`).
 - **distill run?** — if `paper-distill` already ran on this paper, name its run id in
   `run.distill_run`; the story cites its verdicts in `drift` and reuses its figure cards
   and terms. If not, the story reads the paper itself and marks unaudited claims.
@@ -80,6 +85,8 @@ python scripts\verify_story.py <run_dir>                                        
 # formal deck (N6, explicit request only): scripts\lab_deck.py builds from the blank bases in <PAPER_HOME>\_templates\
 # and is edited per references\formal-deck.md (English slide text, figures swapped, minor edits) — never --pptx-from-story for a talk
 # python scripts\lab_deck.py --runs <d1> ... --format onepage [--venue lab-meeting]   # default venue = full + Relations; lab-meeting = minimal lab-meeting page (formal-deck.md §7)
+# python scripts\lab_deck.py --survey <survey.json> --format onepage [--venue lab-meeting]   # a multi-paper survey (assets/survey.schema.json): runs in grouping order; default adds the selection + comparison pages, lab-meeting puts them in the notes (L15, formal-deck.md §7)
+python scripts\story_explainer.py --survey <survey.json>                                                      # survey-explainer.html beside it: selection + comparison (class A, both venues)
 python ..\paper-distill\scripts\library.py register <run_dir>;  python <NOTES_VAULT>\tools\kv-lint.py           # also rebuilds README, KEYPOINTS.md and <PaperId>_keypoint.md (2026-09-04)
 # library layout (naming over routing, 2026-09-04): <home>/<FirstAuthor><Year>_<slug>/ = the ONE accepted run per paper;
 # comparison / calibration copies go to <home>/_calibration/<PaperId>/<label>/ (register --kind calibration --label <what-it-is>), never as siblings
@@ -87,7 +94,7 @@ python scripts\render_story.py --selftest                                       
 python scripts\consolidate_html.py --home <PaperSurvey>                                                      # dry-run: which runs hold retired onepage / talk-deck / keypoint-onepager HTML; --apply builds the explainer and MOVES them to <run>\archive\retired-html-20261103\ (never deletes, never enters junctions)
 ```
 
-`story.json` (`paper-story/story@6` for new `story`-mode runs; @5 stays valid and keeps its old gate behaviour; @6 adds `onepage.fields`, `onepage.script` and figure tiles, user ruling 2026-11-03) is authored by the model from N2/N3 (Write tool; for a large nested-CJK
+`story.json` (`paper-story/story@7` for new runs; @5 / @6 stay valid and keep their gate behaviour; @6 adds `onepage.fields`, `onepage.script` and figure tiles, user ruling 2026-11-03; @7 adds `presentation`, `onepage.numbers[]` and `onepage.script.relevance_line`, user ruling 2026-12-07, gates S21–S23) is authored by the model from N2/N3 (Write tool; for a large nested-CJK
 document a local serializer script is fine — the content is still authored field by
 field, never generated from a template; helper scripts live in the session scratchpad,
 only deliverables go in the run folder); the `narrative-record.md` from
@@ -118,8 +125,12 @@ only deliverables go in the run folder); the `narrative-record.md` from
   one-page gains 解讀 + 邏輯鏈 pages (class A only; class B keeps the slogan).
 - **Locator or `[inferred]`** on every axis item, beat, drift row and chain backing.
 - **The one-page (`story` mode, schema @6) is a grid of argument-step tiles** (user ruling 2026-11-03, from the
-  senior's 10-in-1 deck): 3–4 main tiles, ONE PER ARGUMENT STEP (`step`: context · series · trend · mechanism), each
-  with `why`, never one per figure of the paper; a results table is not a tile (S4d WARN). A key side-evidence figure
+  senior's 10-in-1 deck): 3–4 main tiles, ONE PER ARGUMENT STEP, each with `why`, never one per figure of the paper;
+  the step set is the paper's presentation profile's (story@7; `device` = context · series · trend · mechanism, the
+  @6 set; `references/presentation-profiles.md`), and a profile slot the paper lacks is declared in
+  `presentation.slots_missing` with a why, never filled (S23); a results table is not a tile (S4d WARN). Each Result
+  number is declared in `onepage.numbers[]` with its profile's conditions, evidence kind and locator, and printed
+  behind its evidence tag (S21; the locator goes to the notes, S3). A key side-evidence figure
   (user's wording: 「重點旁證(非論述重點，但是成立的必要條件之一或可作為論述證據)還是可以加入圖片」) may be one extra tile,
   at most one, `step: side-evidence` with `necessity` (S1/S4 FAIL without or beyond). The table is five fields by
   default; `onepage.fields: four` drops Features (optional by ruling 2026-11-03). The lab one-page cuts each cell to its
@@ -239,27 +250,11 @@ script in its speaker notes (`lab_deck.py --format onepage`, user ruling 2026-11
 Class B — for the real talk (explicit request 「做正式簡報」「英文版」「用範本」):
 
 6. `lab-deck.pptx` (single-paper talk) / `lab-onepage.pptx` (ten-papers format) — the
-   lab template edited: English slide text from `deck.pages` / `onepage`, figures from
-   `figures/`, speaker notes (Chinese) from `deck.pages[].notes` (the same text as the explainer's 口述稿 section); since round 5 the GaN skeleton
-   (Outlines → Key points → Introduction → Fabrication → Results → Conclusion → Future work) with
-   additions — source page, key-point logic, methods, verdict, storyline, keyword search,
-   References — as native editable diagrams, body ≥ 14 pt; since round 6 (2026-09-15) the hand-tuning rules
-   R6-1…R6-14 in `references/formal-deck.md` §2b govern the finished deck: one font size per level; three-statement
-   figure pages with no "Fig. x:" or "→" markers; soft line breaks for sub-items; labelled crops; figures may cross the
-   frame for legibility; tables and visuals over text; APA references; no Source strips. `lab_deck.py` implements the
-   determinable ones (size levels, figure-page statements with soft breaks, no strips, 12 pt References, an overwrite
-   guard for hand-tuned decks; §4 round 6); gates L1–L13 (`lab_deck.py --selftest` calibrates L3, L7–L13 and the guard;
-   L10 = PowerPoint's own text layout; L13 = nothing of the template's own cover survives); template facts + procedure in `references/formal-deck.md` §2a / §2b / §2c / §4 / §6.
-   **Venue (round 9, user ruling 2026-11-18, `formal-deck.md` §7):** `lab_deck.py --venue default` (the default — every
-   audience outside the lab meeting; full carrier plus a Relations slide/page) or `--venue lab-meeting` (the lab meeting special case: the minimal lab-meeting page, no Key point strip, slogan and logic-chain turns in the notes, no Relations). Ask
-   which venue only when the request does not say; a deck for anyone else is `default`. Both carry the author / group line.
-   Gate L14 checks the venue.
-   Before building the formal deck, crop THIS paper's journal masthead from its first page (`crop.py --page N --bbox …` →
-   `figures/deck/LOGO_cover.png`) and set `en.cover_logo`; the template's logo never stays (R7-12; L13 WARNs an empty corner).
-   Since round 7 (2026-09-21) the single-survey baseline is the user's final
-   `Mu2020_edge-couplers-si-pic-review/0921上台版本(中文).pptx`: English slides, Chinese notes in the
-   presenter's voice (`talk-conventions.md` §8), page order and figure-page rules R7-1…R7-12 (§2c). Never
-   produced by converting Class A.
+   lab template edited: English slide text, figures from `figures/`, Chinese speaker notes (the explainer's 口述稿
+   text); hand-tuning rules R6/R7 (§2b, §2c), gates L1–L16. **Venue:** `--venue default` (everyone outside the
+   lab meeting) or `--venue lab-meeting`; ask only when the request does not say. Before building, crop THIS
+   paper's masthead into `en.cover_logo` (R7-12). Never produced by converting Class A. **Read
+   `references/formal-deck.md` §8 before building** — the full statement (skeleton, venues, survey pages, baseline deck).
 
 Only on explicit request: `onepage.pptx` / `talk-deck.pptx` via `--pptx-from-story`
 (Class A layout as pptx) — not a talk deck.

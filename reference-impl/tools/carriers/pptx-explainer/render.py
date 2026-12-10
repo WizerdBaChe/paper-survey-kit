@@ -24,7 +24,7 @@ ROOT = HERE.parent
 VENDOR = HERE / "vendor"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from common import inline  # noqa: E402
+from common import inline, walkthrough  # noqa: E402
 
 
 def load_vendor():
@@ -717,6 +717,69 @@ def build_pages(prs, c, content_dir, nodes, heading_md, kicker, summary_md, ques
     return len(pages)
 
 
+def build_walkthrough(prs, block, scenarios, si, lang, desc_md=None):
+    """A `walkthrough` block: one slide per step of every scenario, in reading order. The picture is the step
+    as the AssetVault step-player itself drew it (common/walkthrough.snapshots); a choice reads "label → step n",
+    since a slide cannot branch. Returns the number of slides added."""
+    from io import BytesIO
+    Lb, W = walkthrough.labels(lang, block["data"]), walkthrough.words(lang)
+    ev_words = Lb["evidence"]
+    added = 0
+    for sc in scenarios:
+        for st in sc["steps"]:
+            s = L.blank(prs)
+            title = f"{sc['label']}：{Lb['stepN'].format(n=st['n'])}"
+            if H._est_w_in([(title, {})], L.TITLE_PT) * 1.04 > L.CW:
+                L.FINDINGS.append({"gate": "title-wrap", "shape": "title", "text": title[:30]})
+            y0 = L.head(s, f"第 {si} 節　逐步看", title, desc_md if added == 0 else None)
+            avail = BOTTOM - y0
+            with Image.open(BytesIO(st["png"])) as im:
+                ar = im.height / im.width                      # measured, never guessed
+            paras = [{"segs": [(st["text"], {})], "size": L.BODY_PT, "space_after": 8}]
+            if st.get("evidence"):
+                paras.append({"segs": [(ev_words.get(st["evidence"], st["evidence"]), {"color": L.MUTED})],
+                              "size": L.BODY_FLOOR, "space_after": 8})
+            if st["choices"]:
+                paras.append({"segs": [(Lb["choose"], {"bold": True})], "size": L.BODY_PT, "space_after": 2})
+                for ch in st["choices"]:
+                    paras.append({"segs": [(f"{ch['label']}　{W['goto'].format(n=ch['n'])}", {})],
+                                  "size": L.BODY_PT, "space_after": 2})
+            elif st["next_n"] is not None and st["next_n"] != st["n"] + 1:
+                paras.append({"segs": [(W["goto"].format(n=st["next_n"]), {})], "size": L.BODY_PT, "space_after": 2})
+            if st["verdict"]:
+                paras.append({"segs": [(Lb["verdict"] + st["verdict"]["text"], {"bold": True})],
+                              "size": L.BODY_PT, "space_after": 0})
+            elif st["next_n"] is None and not st["choices"]:
+                paras.append({"segs": [(W["end"], {"color": L.MUTED})], "size": L.BODY_PT, "space_after": 0})
+            # two layouts, the one that shows the figure wider wins: side by side (figure 60 % of the width)
+            # or stacked (figure over the text, as wide as the height left by the full-width text allows)
+            side_w = min(0.6 * L.CW, avail / ar)
+            stack_th = L.est_h(paras, L.BODY_PT, L.CW) + 0.02
+            stack_w = min(L.CW, (avail - stack_th - 0.25) / ar)
+            stacked = stack_w > side_w
+            if stacked:
+                fw = stack_w
+                fh = fw * ar
+                tx, ty, tw, tavail = L.MX, y0 + fh + 0.25, L.CW, avail - fh - 0.25
+                fx = L.MX + (L.CW - fw) / 2
+            else:
+                fw = side_w
+                tx, ty, tw, tavail = L.MX + 0.6 * L.CW + 0.4, y0, L.CW - 0.6 * L.CW - 0.4, avail
+                fx = L.MX
+            pic = s.shapes.add_picture(BytesIO(st["png"]), Inches(fx), Inches(y0), width=Inches(fw))
+            pic.name = f"{block['id']}.{sc['id']}.{st['n']}.figure"
+            pic._element.nvPicPr.cNvPr.set("descr", block["alt"])
+            th = min(L.est_h(paras, L.BODY_PT, tw) + 0.02, tavail)
+            L.block(s, tx, ty, tw, th, paras, size=L.BODY_PT, floor=L.BODY_FLOOR,
+                    name=f"{block['id']}.{sc['id']}.{st['n']}.text")
+            q = f"{sc['label']}的第 {st['n']} 步發生什麼"
+            L.declare(s, prs, "圖片＋文字（逐步說明的一步）", q)
+            extra = f"圖中呈現：{block['alt']}" + (f"\n說明：{block['caption']}" if block.get("caption") and added == 0 else "")
+            L.notes(s, f"圖種：圖片＋文字（逐步說明的一步，圖由互動版的播放器畫出）\n這頁回答：{q}\n{extra}")
+            added += 1
+    return added
+
+
 def build_cover(prs, c, meta):
     s = L.blank(prs)
     L.rule(s, L.MX, 1.95, 1.2, t=0.06).name = "cover-rule-bg"
@@ -790,15 +853,35 @@ def render(content, content_dir, out_path):
     menus = len(sections) >= MENU_MIN_SECTIONS
     if menus:
         n_slides += build_guide(prs, c, content_dir, sections)
+    wblocks = [(b["id"], b, content_dir) for sec in sections for b in sec["blocks"] if b["type"] == "walkthrough"]
+    snaps = walkthrough.snapshots(wblocks, meta["lang"], png=True) if wblocks else {}
     for si, sec in enumerate(sections, 1):
-        nodes = [prepare(b, c, f"{sec['id']}.{bi}") for bi, b in enumerate(sec["blocks"], 1)]
         tk = None
         if sec.get("takeaways"):
             tk = {"k": "takeaways", "tag": sec["id"], "items": [c.rich(t) for t in sec["takeaways"]]}
         heading_md = c.md(sec["heading"])[0]
         summary_md = c.md(sec["summary"])[0] if sec.get("summary") else None
         q = c.plain(sec["summary"]) if sec.get("summary") else f"{c.plain(sec['heading'])}是什麼"
-        n_slides += build_pages(prs, c, content_dir, nodes, heading_md, f"第 {si} 節", summary_md, q, tk)
+        # blocks in order; a walkthrough takes its own slides, the flow blocks around it paginate as usual
+        groups, cur = [], []
+        for bi, b in enumerate(sec["blocks"], 1):
+            if b["type"] == "walkthrough":
+                if cur:
+                    groups.append(("nodes", cur))
+                    cur = []
+                groups.append(("wt", b))
+            else:
+                cur.append(prepare(b, c, f"{sec['id']}.{bi}"))
+        if cur or tk:
+            groups.append(("nodes", cur))
+        for gi, (kind, g) in enumerate(groups):
+            first = gi == 0
+            if kind == "wt":
+                n_slides += build_walkthrough(prs, g, snaps[g["id"]], si, meta["lang"], summary_md if first else None)
+                continue
+            last = gi == len(groups) - 1
+            n_slides += build_pages(prs, c, content_dir, g, heading_md if first else heading_md + "（續）",
+                                    f"第 {si} 節", summary_md if first else None, q, tk if last else None)
     if menus:
         n_slides += build_overview(prs, c, content_dir, meta, sections)
     if content.get("glossary"):

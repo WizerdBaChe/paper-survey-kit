@@ -26,8 +26,11 @@ python -X utf8 ~/.claude\tools\carriers\build.py check <名稱>.html --content <
 |---|---|
 | `schema/explainer-1.schema.json` | 內容格式 `explainer/1`：章節、段落、條列、步驟、表格、圖、提示框、數字卡、引言、詞彙、出處。只說「講什麼」，不含版面 |
 | `schema/explainer-2.schema.json` | 內容格式 `explainer/2` = `explainer/1` 加一種區塊 `code`（照抄的指令或程式碼，等寬、逐字不改、不套行內標記；網頁版附複製鈕）。兩版都能建；新內容檔用 v2，舊的 v1 檔照舊 |
+| `schema/explainer-3.schema.json` | 內容格式 `explainer/3` = `explainer/2` 加一種區塊 `walkthrough`（逐步說明：一張 SVG 圖＋每一步改圖上狀態的資料，可以分岔、移動、調程度）。資料格式是素材庫播放器的 `walkthrough/1`／`walkthrough/2`，由播放器自己的邏輯檢查。網頁版是可播放的元件加上每一步的定格（沒有腳本或列印時顯示）；簡報版每一步一頁。標準範例現在是 v3 |
+| `common/walkthrough.py`、`common/vendor/step-player/` | 逐步說明的共用處理：用 node 跑播放器邏輯做檢查，用無頭瀏覽器跑真正的播放器拍下每一步的定格。播放器檔案由素材庫 `consumers.py` 取用（`common/asset-choices.json`，同步模式），不是手抄 |
 | `common/` | 所有載體共用、且只有這些共用：內容檢查 (`content.py`)、行內標記解析 (`inline.py`：`**粗體**`、`[[g:詞彙]]`、`[[r:出處]]`、`[[s:章節]]`)、印記 (`stamp.py`) |
 | `registry.json` | 載體登錄表：編號、版本、狀態、吃哪種內容格式、產出副檔名、適合的讀法、關卡、上游來源、何時要複查 |
+| `HOSTS.md` | 網站端接口與通用狀態規範 (host-embed contract, HE-1..HE-10)：既有網站怎麼放元件（標記寫法、建置時展開、執行檔來源）、網站交給元件的全站狀態（動態、語言）、每個網站宣告並可偵測的安裝狀態 `embed-host.json`。目前只有定義，還沒裝進任何網站 |
 | `html-explainer/` | 說明網頁：單一 HTML 檔，沿用已驗收的研究站閱讀框架（左側導覽、右側本節速查、可拖寬可收合、滑過看定義） |
 | `pptx-explainer/` | 說明簡報：16:9 PPTX，沿用 AssetVault 的 python-pptx 輔助程式（中文字型、語言標記、字級分層、防孤行） |
 | `samples/sample.explainer.json` | 標準範例內容；任何載體改動都要用它重建並通過 |

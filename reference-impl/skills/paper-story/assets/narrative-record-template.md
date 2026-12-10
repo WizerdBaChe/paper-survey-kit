@@ -28,6 +28,10 @@ promoted-to: "-"
 
 > 標記：每個「為什麼」帶 `[author]`（論文自己說的）／`[inferred]`（我重建的）／`[assumed]`；出處 `p.N / Fig.N / §N`。
 
+<!-- Links to another library paper (author note, not rendered): write `[[<PaperId>_keypoint|<PaperId>]]`
+     (or `[[<PaperId>/narrative-record|<PaperId>]]` when it has no keypoint note). A bare `[[<PaperId>]]`
+     matches only an alias and does NOT open in Obsidian; the vault gate kv-lint KV-4 warns on it. -->
+
 ## 0. 為什麼讀它、對我有什麼幫助
 
 - 為什麼讀它：{{why_me.why_read}}

@@ -184,6 +184,13 @@ Change log
   (purpose in the description, every section's takeaways as a numbered map), both only for 2+ sections. Golden
   sample 9 -> 11 slides. Tests: guide carries no takeaway, overview carries every takeaway, one-section content
   builds neither (sample (1,1) vs (0,0)).
+- v4 2026-12-02 — consumes `explainer/3`; block `walkthrough` becomes one slide per step of every scenario, in
+  reading order (kicker 「第 n 節　逐步看」, title 「<scenario>：第 n 步」). The picture is the step as the AssetVault
+  step-player draws it (`common/walkthrough.snapshots`, PNG, `descr` = `alt`); a choice reads 「label → 第 n 步」, an
+  end carries its verdict, the evidence word sits under the text; notes carry `alt` and the caption. Layout: the one
+  of side by side (figure 60 % width) and stacked (figure over full-width text) that shows the figure wider. Flow
+  blocks before and after the walkthrough paginate as usual (the later group titled 「（續）」). Golden sample
+  11 -> 20 slides (section `walk`: 1 + 8 step slides). Tests: one picture per step, slide count.
 
 ## Maintenance
 

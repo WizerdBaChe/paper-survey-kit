@@ -3,8 +3,10 @@ name: paper-distill
 description: >-
   Evidence audit of one paper, preprint, patent or tech doc by IMRaD (論文深讀): claim audit
   (evidence kind E1–E4), figure cards, what it teaches about writing; writes the
-  【學習紀錄】 reading-record. Trigger on 「深讀這篇」「拆這篇的 IMRAD」
-  「審一下它的主張撐不撐得住」「這個數字是哪一種證據」「從這篇學怎麼寫 Methods」. NOT the
+  【學習紀錄】 reading-record. Chat mode audits a model/dataset card, research log or a
+  person's research claims without filing. Trigger on 「深讀這篇」「拆這篇的 IMRAD」
+  「審一下它的主張撐不撐得住」「這個數字是哪一種證據」「從這篇學怎麼寫 Methods」
+  「論文級分析」「真的有效還是無效」「用學術角度看這個模型卡／說法」. NOT the
   talk, one-page or key point (→ paper-story), finding papers (→ literature-search-extract),
   own study design (→ scientific-research-guide), social posts (→ post-brief).
 ---
@@ -36,6 +38,29 @@ renders slides and never writes a key point.
 - **marks** — a PDF from the Zotero library arrives with its annotations + child notes in
   `intake.marked[]`, each origin-tagged; read them after Stage 0's questions, as candidates
   — only `owner` marks are the user's own, and only once confirmed (`reading-method.md` §Stage 0).
+- **file** — `yes` (default: run folder, library, vault card) · `no` = chat mode below.
+
+## Chat mode (`file: no`; user ruling 2026-11-24, proposal `outputs/academic-eval-routing-20261124/`)
+
+- **Object:** a paper, preprint, model or dataset card, research log, a series of them, or a
+  transcript of someone's spoken research claims (pasted text; cite by line, `L<n>`).
+- **Runs** Stage 0, 0b and 3 only: what it claims; terms classed subject/frame/field/coined
+  (a coined term that replaces a field term is a finding); the claim table with calibrated
+  verdict words and evidence kinds. Several documents → each row anchored per
+  `ops/30-judgment.md` R8 (per-document anchors).
+- **Output** is the reply: audit summary first, then the table. No run folder, no library
+  entry, no vault card.
+- **Nothing met is dropped:** the reply ends with a 收穫清單 — every paper, outside source
+  and our own conclusion the discussion used or found, each with its identifier (DOI,
+  arXiv id, URL) and a suggested home (`literature/` for scholarly works, `外部資源收藏庫/`
+  for other sources and our derived conclusions, per the vault AGENTS.md §3 drill).
+- **Filing and analysis run only after the user answers,** item by item, where each goes;
+  a scholarly item then takes a `file: yes` run or literature-search-extract. "The user
+  asked for an evaluation, not filing" is the excuse: unasked, the list is still owed;
+  unanswered, nothing is filed. Until the buffer proposal of the same folder is ruled, the
+  list also goes into the session digest's `harvest:` line so it outlives the chat.
+- **Advice to the person as a researcher** (method, terms, scope) follows the audit and
+  hands off to scientific-research-guide's diagnosis; the audit verdicts are not redone there.
 
 ## Pipeline
 

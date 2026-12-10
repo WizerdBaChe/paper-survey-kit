@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant" data-page-class="article-column">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fill-gate known-bad: left-stuck article column</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;line-height:1.6}
+  #side{position:fixed;left:0;top:0;bottom:0;width:260px;background:#eee;border-right:1px solid #ccc}
+  main{margin-left:260px;padding:36px 20px}
+  .col{max-width:680px;margin:0}
+  @media(max-width:700px){
+    #side{display:none}
+    main{margin-left:0}
+  }
+  p{margin:8px 0}
+  .box{border-left:4px solid #888;background:#f4f4f4;padding:10px 16px}
+</style>
+</head>
+<body>
+<nav id="side">TOC</nav>
+<main>
+  <div class="col">
+    <h1>Known-bad control</h1>
+    <p>The same 680px column but stuck to the left nav (margin:0): the right void is far larger than the left. Neither centred nor filled, so the gate must FAIL this file.</p>
+    <div class="box">A painted box spanning the column.</div>
+    <p>More running text so the measured area has several blocks. More running text so the measured area has several blocks.</p>
+  </div>
+</main>
+</body>
+</html>

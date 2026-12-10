@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200" font-family="sans-serif" font-size="15">
+  <style>
+    .box { fill: #f6f7f9; stroke: #b9bfca; stroke-width: 2; }
+    .lbl { fill: #1f2430; text-anchor: middle; dominant-baseline: middle; }
+    #bar { transform-box: fill-box; transform-origin: left center; transform: scaleX(var(--sp-level, 0)); }
+  </style>
+  <path id="track" d="M40 52 H560" fill="none" stroke="#d6dae2" stroke-width="3"/>
+  <rect id="st-content" class="box" x="20" y="80" width="110" height="44" rx="6"/>
+  <text class="lbl" x="75" y="102">內容檔</text>
+  <rect id="st-check" class="box" x="170" y="80" width="110" height="44" rx="6"/>
+  <text class="lbl" x="225" y="102">檢查</text>
+  <rect id="st-gates" class="box" x="320" y="80" width="110" height="44" rx="6"/>
+  <text class="lbl" x="375" y="102">關卡</text>
+  <rect id="st-out" class="box" x="470" y="80" width="110" height="44" rx="6"/>
+  <text class="lbl" x="525" y="102">成品</text>
+  <circle id="token" cx="40" cy="52" r="10" fill="#2f6df6"/>
+  <rect x="20" y="142" width="560" height="10" rx="5" fill="#eef0f3"/>
+  <rect id="bar" x="20" y="142" width="560" height="10" rx="5" fill="#2e9e5b"/>
+  <text id="note" class="lbl" x="300" y="180">還沒開始</text>
+  <g id="stamp" data-sp-hidden="">
+    <circle cx="566" cy="26" r="20" fill="#dff3e7" stroke="#2e9e5b" stroke-width="2"/>
+    <text class="lbl" x="566" y="27" font-size="12">印記</text>
+  </g>
+</svg>

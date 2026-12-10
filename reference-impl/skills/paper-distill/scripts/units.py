@@ -320,6 +320,7 @@ def build(doc, captions=(), crops=()):
     # 3. running headers/footers and page numbers in the edge zone
     rects = {p.number + 1: p.rect for p in doc}
 
+    # AP-74 not-same-as: hooks/_lib/peer_zone.py::in_zone — a PDF line in the page's header/footer band; that one a path word in the peer zone
     def in_zone(ln):
         r = rects[ln.page]
         return ln.bbox[3] < r.y0 + EDGE_ZONE or ln.bbox[1] > r.y1 - EDGE_ZONE

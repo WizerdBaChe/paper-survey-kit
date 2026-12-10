@@ -22,6 +22,7 @@ status: live 2026-09-04 · owner: 使用者裁決（寬度缺陷診斷 `outputs/
 | class | 中文 | 內容類 | 規則 | 目前對應 |
 |---|---|---|---|---|
 | document-short | 短篇閱讀頁 | prose | 置中、左右留白差 ≤ 8px、fill ≥ 45% | audience-fit 報告、owner-view |
+| article-column | 文章閱讀欄 | prose | 置中對稱（≤ 8px）**或** reach ≥ 85%；fill ≥ 35%。和 document-short 差在也收「填滿」，和 document-long 差在也收「置中、reach 約 74%」 | claude-se-history 研究網站單欄殼（2026-12-02）；對照 `fixtures/known-good-article-column.html`（PASS，reach 74%、空白 383/384px）、`fixtures/known-bad-article-left-stuck.html`（FAIL，空白 19/747px） |
 | dialog | 單一置中對話框 | node | 置中、左右留白差 ≤ 8px，沒有 fill 下限 | 解鎖／登入卡（2026-10-19，fb:86425480） |
 | document-long | 長篇參考文件 | prose | reach ≥ 85%；`data-rail` 側欄算內容 | 研究專案教科書殼血脈（主文＋本節速查 rail） |
 | deck | 一頁一螢幕簡報 | figure-led | 每張 `.slide` 各自量，reach ≥ 85% | deck-shell（vault、paper-story、paper-distill、研究專案快照） |
@@ -50,6 +51,17 @@ status: live 2026-09-04 · owner: 使用者裁決（寬度缺陷診斷 `outputs/
 **新類別怎麼加**：在 `page_classes.json` 加一列（`zh`、`mode`、門檻、`notes`），在
 `tests/test_fill_gate.py` 的 `CASES` 加一對正負 fixture，跑測試；少任一邊，測試會故意失敗
 （單邊校準等於沒校準）。不要為新類別寫程式分支，也不要在規則檔用散文開例外。
+
+**開新類別的判準（2026-11-21 評估 `app-reader`、`render-only` 後訂）**：類別是「一種版面契約」
+（`mode`＋門檻＋`content`），不是頁面的用途或技術。只有在既有任一列都表達不了這頁的版面契約時才開新列；
+新列的 `notes` 要寫出它和最接近的既有列差在哪個量測值，否則就是重複，改回既有類別。名字用版面形狀命名
+（`canvas`、`dashboard`），不用用途或製作方式（`render-only`、`app-reader` 這種名字會和既有列重疊又看不出差別）。
+- **多視圖單檔頁**（hash 路由切換首頁／閱讀／簡報等視圖）：宣告**落地視圖**（不帶 hash 打開時看到的那一個）的類別，
+  量測也只量它。其他視圖若各自需要把關，等量測工具能帶 URL 片段量時再補，不另開「應用」類別。
+  實例：講義站示範（首頁卡片格）→ `dashboard`。
+- **固定尺寸畫格、輸出成圖片**（mockup、貼文卡、影片畫格）→ `canvas`，畫格元素加 `data-canvas-frame`。
+  實例：pixel-lifesim 對話分級 mockup（640×360 三格）。
+- **寄出／收到的副本**（`/sent/`、`/received/`）是紀錄，不回頭改類別；普查跳過它們（`census.skip_path_parts`）。
 
 **公式溢出（`defect_clipped_overflow`，2026-10-13）**：reach 只量頁面右緣，量不到「一行公式比自己的框寬、
 尾端（通常是框起來的答案）要左右捲才看得到」。每個符合 `selectors`（`math[display=block]`、`.katex-display`、
@@ -109,6 +121,10 @@ python ~/.claude\tools\page-fill-gate\tests\test_fill_gate.py      # 每類正�
 | 沒有 `<meta name="viewport">` | WARN，另列一項 | 手機會用桌面寬度排版再整頁縮小：不會橫向捲動，但字小到讀不了。這時的溢出數字沒有意義，不拿來判 |
 | 樣式表載不到（用 `file://` 開、資源寫成 `/_astro/...` 這種根目錄路徑） | WARN「量不了」，絕不給 PASS | 量到的是沒套樣式的頁面；請用本機 http 伺服器提供建置資料夾，傳網址進來 |
 | 固定尺寸類別（`canvas` 模式、`deck`、`deck-169`、`film-frame`、`film-page`） | PASS 並附註「不判」 | 1920 的畫布、投影片、影片畫格本來就不縮放 |
+
+**等字型（2026-11-30）：** 頁面載完後先等瀏覽器回報網頁字型都載好（`document.fonts.ready`，`settle()`）才量，取代原本固定等 150 ms。在 `load` 之後才套上的字型會把備用字型換成寬度不同的字，固定等待在機器忙的時候會輸：8 頁同時量時，兩頁量成多 10 px。`tests/test_fill_gate.py` 有一頁在 `load` 後才套用、晚 0.6 秒送達的字型，新版必須量到約 426 px，舊的固定等待量到 0 px，兩個數字都印出來。填滿檢查原本的固定 300 ms 也先等字型。
+
+**同時量幾頁：** `phone_rows(..., workers=N)` 在同一個瀏覽器情境 (context) 裡一次載入 N 頁，回傳順序和輸入相同；預設 1，一次一頁。PersonalSite 的 check_narrow 傳 8（381 頁從約 164 秒降到約 27 秒；8 頁以上不再變快）。測試確認 `workers=3` 與 `workers=1` 的每一列相同。提案與量測：`~/.claude\outputs\page-fill-gate-speed-20261130\`。
 
 **量法的坑：** 一定要減裝置寬度 375，**不能**減 `innerWidth`。行動裝置模擬下內容一溢出，版面視窗就跟著變寬（實測 375 → 917），用 `innerWidth` 減永遠是 0。Chromium 對 `file://` 載不到的樣式表仍會留一個 sheet 物件，所以「載不到」是由 Python 檢查檔案是否存在，不靠 `link.sheet`。
 

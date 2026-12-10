@@ -182,8 +182,14 @@ def write_keypoint_note(home: Path, e, by_paper):
         body += [f"- [[{keypoint_note_name(other)[:-3]}|{other}]]：共用邏輯型 {', '.join(sorted(ps))}"]
     if not (lg.get("relations") or same):
         body += ["- （尚無）"]
+    # Link only files that exist: Obsidian shows a link to a missing note as unresolved, and the vault
+    # gate (kv-lint KV-4) warns on it (Li2025 had no reading-record.md, 2026-11-28).
+    files = [f"[[{paper}/narrative-record|敘事紀錄]]" if (run_dir / "narrative-record.md").exists() else "",
+             f"[[{paper}/reading-record|學習紀錄]]" if (run_dir / "reading-record.md").exists() else "",
+             f"[說明頁]({paper}/paper-explainer.html)（`paper-explainer.html`：一頁、逐圖判讀與口述稿都在裡面）"
+             if (run_dir / "paper-explainer.html").exists() else ""]
     body += ["", "## 檔案", "",
-             f"- [[{paper}/narrative-record|敘事紀錄]] · [[{paper}/reading-record|學習紀錄]] · [說明頁]({paper}/paper-explainer.html)（`paper-explainer.html`：一頁、逐圖判讀與口述稿都在裡面）",
+             "- " + (" · ".join(x for x in files if x) or "（尚無人讀檔）"),
              f"- 最脆弱的一環：{(lg.get('fragile') or {}).get('what','')}",
              f"- 可移植到：{(lg.get('portable') or {}).get('where','')}", "", "相關：[[KEYPOINTS]] · [[home]]", ""]
     out = run_dir / keypoint_note_name(paper)

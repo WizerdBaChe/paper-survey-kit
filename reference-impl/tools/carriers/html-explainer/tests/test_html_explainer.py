@@ -35,7 +35,7 @@ HERE = Path(__file__).resolve().parent
 CARRIER = HERE.parent
 ROOT = CARRIER.parent
 SAMPLE = ROOT / "samples" / "sample.explainer.json"
-SCHEMA = ROOT / "schema" / "explainer-2.schema.json"      # the golden sample is explainer/2 (exercises `code`)
+SCHEMA = ROOT / "schema" / "explainer-3.schema.json"      # the golden sample is explainer/3 (exercises `code`, `walkthrough`)
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "hooks" / "_lib"))
 import roots as hkroots  # noqa: E402
@@ -181,6 +181,7 @@ class HtmlExplainerTest(unittest.TestCase):
         self.assertEqual(len(d.find("th")), len(tbl["columns"]))
         self.assertEqual(len(d.find("caption")), 1)
         self.assertEqual(len(d.find("figure", "tb")), len(by("figure")))
+        self.assertEqual(len(d.find("figure", "wt")), len(by("walkthrough")))
         self.assertTrue(d.find("img")[0]["a"]["src"].startswith("data:image/png;base64,"))
         self.assertEqual(len(d.find("span", "fshow")), len(by("figure")))
         self.assertEqual(len(d.find("span", "fnot")), len([b for b in by("figure") if b.get("not_drawn")]))
@@ -238,7 +239,7 @@ class HtmlExplainerTest(unittest.TestCase):
 
     def test_gates_all_pass(self):
         names = [n for n, _, _ in self.good_gates]
-        self.assertEqual(names, ["fill_gate", "main_fill", "structure"])
+        self.assertEqual(names, ["fill_gate", "main_fill", "structure", "walkthrough"])
         for name, ok, detail in self.good_gates:
             self.assertTrue(ok, f"{name}: {detail}")
 

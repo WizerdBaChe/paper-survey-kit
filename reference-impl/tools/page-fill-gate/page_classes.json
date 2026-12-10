@@ -4,9 +4,9 @@
   "owner": "user ruling 2026-09-04 (width-void diagnosis) — classes are DATA: add a row + a fixture, never a code branch",
   "census": {
     "what": "class_census.py: every literal data-page-class value under these roots must be a row of `classes` (report-only, HMI point page-fill-gate.class-census)",
-    "roots": ["~/.claude", "<projects>", "<work>", "<share>", "<course-notes>"],
+    "roots": ["${CLAUDE_HOME}", "${WORK_ROOT}", "${RESEARCH}", "${SHARE_ROOT}", "${COURSE}"],
     "skip_dirs": ["node_modules", ".git", "archive", "_archive", "_previous", "candidates", "out", "build", "build_v2", "build_ctrl", "dist", "telemetry", "fixtures", "__pycache__", ".venv", "venv", "site-packages", "_upstream", "_post-format-arms", "cells"],
-    "skip_path_parts": ["/library/references/", "/.claude/projects/", "/.claude/cache/", ".test."],
+    "skip_path_parts": ["/library/references/", "/.claude/projects/", "/.claude/cache/", ".test.", "/sent/", "/received/"],
     "review_when": "a new top-level work root appears on this machine (add it to roots), or a declared class is found that the census did not report (a root or skip entry is wrong)"
   },
   "declaration": {
@@ -110,6 +110,14 @@
       "symmetry_px": 8,
       "min_fill": 0.35,
       "notes": "one centred column with symmetric margins; the reading measure is the point, so a wide viewport shows equal void on both sides (an 820px report column is 43% of 1920 — still a deliberate measure, hence the low floor)",
+      "content": "prose"
+    },
+    "article-column": {
+      "zh": "文章閱讀欄（單欄文章站：一條固定量寬的欄，右欄開了就填滿、關了就置中）",
+      "mode": "centered-or-fill",
+      "symmetry_px": 8,
+      "min_fill": 0.35,
+      "notes": "one fixed-measure reading column inside a shell whose optional right rail may be closed. Nearest rows: document-short accepts a centred column only (a page that fills but is not symmetric FAILs there); document-long accepts reach >= 85% only (a closed-rail centred column reaches ~74% and FAILs there). This row accepts either shape. diagram/showcase share the mode but differ in fill floor (0.6 vs 0.35) and content class (diagram/figure-led vs prose). Distinguishing measured values: |left void - right void| <= symmetry_px OR reach >= 0.85, and fill >= 0.35. A left-stuck fixed-width column fails both (void asymmetry, reach < 0.85) plus the left-anchored-cap rule. Added 2026-12-02 (claude-se-history research site, one-column shell)",
       "content": "prose"
     },
     "dialog": {

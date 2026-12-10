@@ -170,7 +170,8 @@ no References slide, WARN a leftover Source strip · L9 WARN skeleton order by f
 PowerPoint's own text layout: FAIL text taller than a bordered shape or a shape below the slide edge · L11 WARN
 `[n]` tags, a "Fig. x:" prefix or a leading "→" · L12 (onepage) WARN a cell with more than one number · L13 nothing of the base deck's own cover may survive
 (FAIL on its picture or placeholder lines; WARN on a single-paper cover with no source logo; SKIP with `--base blank`) · L14 WARN venue
-profile violations (§7).
+profile violations (§7) · L15 WARN survey-page violations per venue (§7) · L16 WARN a comparison-cell number not found
+in its paper's run (§7).
 `--selftest` builds a clean deck plus injected defects and asserts the slide or shape each defect changes; the
 PowerPoint-only cases are skipped, and said so, without PowerPoint. The density ruler (650) and the glyph-width
 constant `K_TIMES = 0.46` were measured on the origin's decks (2026-09-14).
@@ -206,6 +207,15 @@ A reader adopting the kit decides which of their own venues, if any, is the mini
 | logic chain | unchanged (class A pages; deck Storyline per §2c) | its step names go to the notes as 「邏輯鏈的轉折（口述用）」 |
 | review verdict | notes (both venues) | notes |
 | Relations | ten-paper: a closing slide drawing how the papers relate; single-paper deck: a page right after Key points | none |
+| survey selection (with `--survey`) | a "Paper selection" page after the cover: criteria + grouping table, each group with its shared limit | no page; criteria and grouping in the cover's speaker notes |
+| survey comparison (with `--survey`) | a "Comparison" page after the last paper, before Relations; our row last only with a source (INV-S1); a cell of another quantity prints "different quantity" (INV-S2) | no page; the table in the last paper page's notes, for when it is asked |
+
+Survey pages (owner ruling 2026-12-07, schema `assets/survey.schema.json`, read by `scripts/survey.py`): with
+`--survey <survey.json>` papers are ordered by the survey's grouping in both venues. Gate L15 (WARN, selftest
+`survey-gate-two-sided`) flags a default deck missing either page, or a minimal-venue deck showing either. Gate L16
+(WARN, INV-S3, selftest `survey-numbers-two-sided`) flags a comparison-cell number that does not occur in its paper's
+`story.json`: file the fact in the run first, then cite it in the cell. Authoring consequence of the density step: write
+each cell's identifying fact as its first clause, since that clause alone may be what stays on the slide.
 
 - **Group line source order:** the presenter's `en.group` / `source.group` (stated) → the corresponding author's group
   from the research graph (`rg.py paper`, always labelled inferred) → none (never invented). The explainer subtitle
@@ -219,3 +229,29 @@ A reader adopting the kit decides which of their own venues, if any, is the mini
   without its Relations slide. Selftest: `venue-gate-two-sided` and the B / A / C checks in `lab_deck.py --selftest`.
 - **Not ruled:** a minimal shape for the single-paper deck at the minimal venue — `--venue lab-meeting` there only
   drops the Relations page.
+
+## 8. Class B deliverable — the full statement (owner ruling 2026-12-09, moved out of the skill's «Deliverables» list)
+
+`lab-deck.pptx` (single-paper talk) or `lab-onepage.pptx` (ten-papers format): the base deck edited — English slide text
+from `deck.pages` / `onepage`, figures from `figures/`, speaker notes (Chinese) from `deck.pages[].notes` (the same text
+as the explainer's spoken-script section). The skeleton (Outlines → Key points → Introduction → Method → Results →
+Conclusion → Future work) carries additions — source page, key-point logic, methods, verdict, storyline, keyword search,
+References — as native editable diagrams, body at least 14 pt. The hand-tuning rules R6-1…R6-14 (§2b) govern the
+finished deck: one font size per level; three-statement figure pages with no "Fig. x:" or arrow markers; soft line
+breaks for sub-items; labelled crops; figures may cross the frame for legibility; tables and visuals over text; APA
+references; no Source strips. `lab_deck.py` implements the determinable ones (size levels, figure-page statements with
+soft breaks, no strips, 12 pt References, an overwrite guard for hand-tuned decks); gates L1–L16 (`--selftest`
+calibrates L3, L7–L16 and the guard; L10 = PowerPoint's own text layout; L13 = nothing of a base deck's own cover
+survives).
+
+**Venue (§7):** `--venue default` (every audience outside the minimal venue: full carrier plus a Relations slide/page) or
+`--venue lab-meeting` (the minimal-page venue: no Key point strip, slogan and logic-chain turns in the notes, no
+Relations). Ask which venue only when the request does not say; a deck for anyone else is `default`. Both carry the
+author / group line. **Survey pages:** with `--survey` the `default` venue adds a selection page after the cover and a
+comparison page before Relations; `lab-meeting` carries both in the speaker notes.
+
+Before building the formal deck, crop THIS paper's journal masthead from its first page (`crop.py --page N --bbox …` →
+`figures/deck/LOGO_cover.png`) and set `en.cover_logo`; the base deck's own logo never stays (R7-12; L13 WARNs an empty
+corner). The baseline is the presenter's own final single-survey deck: English slides, Chinese notes in the presenter's
+voice (`talk-conventions.md` §8), page order and figure-page rules R7-1…R7-12 (§2c). Never produced by converting
+Class A.

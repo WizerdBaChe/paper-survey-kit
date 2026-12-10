@@ -25,11 +25,12 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
 
-from . import inline
+from . import inline, walkthrough
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS = {"explainer/1": ROOT / "schema" / "explainer-1.schema.json",
-           "explainer/2": ROOT / "schema" / "explainer-2.schema.json"}
+           "explainer/2": ROOT / "schema" / "explainer-2.schema.json",
+           "explainer/3": ROOT / "schema" / "explainer-3.schema.json"}
 FIGURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif")   # the intersection of what html and pptx carriers embed
 HREF_OK = re.compile(r"^(https?://|file:///|#|[^:]*$)", re.I)
 # fields every carrier renders as literal text (no **bold**, no markers)
@@ -54,9 +55,10 @@ def digest(data, base_dir):
     h = hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8"))
     for s in data.get("sections", []) if isinstance(data, dict) else []:
         for b in s.get("blocks", []):
-            if isinstance(b, dict) and b.get("type") == "figure":
-                p = Path(base_dir) / b.get("src", "")
-                h.update(b"\0fig\0" + b.get("src", "").encode("utf-8") + b"\0")
+            if isinstance(b, dict) and b.get("type") in ("figure", "walkthrough"):
+                rel = b.get("src", "") if b.get("type") == "figure" else b.get("figure", "")
+                p = Path(base_dir) / rel
+                h.update(b"\0fig\0" + rel.encode("utf-8") + b"\0")
                 h.update(p.read_bytes() if p.is_file() else b"<missing>")
     return h.hexdigest()
 
@@ -109,7 +111,7 @@ def validate(content, base_dir=None):
     for where, owner, key, text in _leaves(content, "content", None):
         if (owner, key) in LITERAL_FIELDS:
             continue
-        if (owner, key) in PLAIN_FIELDS:
+        if (owner, key) in PLAIN_FIELDS or (owner == "walkthrough" and ".data." in where):
             if _ANY_MARKUP.search(text):
                 errors.append(f"plain: {where}: markup is not rendered in this field by every carrier; write it as plain text")
             continue
@@ -131,15 +133,25 @@ def validate(content, base_dir=None):
                         errors.append(f"table: section[{s['id']}].blocks[{bi}].rows[{ri}] has {len(row)} cells, {n} columns")
             if b["type"] == "figure":
                 errors += _figure_errors(f"section[{s['id']}].blocks[{bi}]", b["src"], base_dir)
+            if b["type"] == "walkthrough":
+                where = f"section[{s['id']}].blocks[{bi}]"
+                ferr = _figure_errors(where, b["figure"], base_dir, (".svg",))
+                errors += ferr
+                if not ferr:
+                    errors += walkthrough.validate(b, base_dir, where)
+    wids = [b["id"] for s in content["sections"] for b in s["blocks"] if b["type"] == "walkthrough"]
+    dup = sorted({x for x in wids if wids.count(x) > 1})
+    if dup:
+        errors.append(f"ids: duplicate walkthrough ids {dup}")
     return errors
 
 
-def _figure_errors(where, src, base_dir):
+def _figure_errors(where, src, base_dir, suffixes=FIGURE_SUFFIXES):
     p = Path(src)
     if p.is_absolute() or p.drive or src.startswith(("/", "\\")):
         return [f"figure: {where}: {src} is absolute; figures are paths relative to the content file"]
-    if p.suffix.lower() not in FIGURE_SUFFIXES:
-        return [f"figure: {where}: {src}: type {p.suffix!r} is not embeddable by every carrier; use one of {FIGURE_SUFFIXES}"]
+    if p.suffix.lower() not in suffixes:
+        return [f"figure: {where}: {src}: type {p.suffix!r} is not embeddable by every carrier; use one of {suffixes}"]
     if base_dir is None:
         return []
     base = Path(base_dir).resolve()
