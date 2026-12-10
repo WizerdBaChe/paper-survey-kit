@@ -1,25 +1,25 @@
-v1.2.0 candidate: fresh clone of commit ca21430 (the v1.2.0 docs commit; its parent 55d84a5 holds the refreshed
-reference-impl) into a new scratch folder, then from its root, with HOME, USERPROFILE and CLAUDE_CONFIG_DIR pointed at a
+v1.2.0 candidate: fresh clone of commit 65f7724 (the v1.2.0 review-fix commit; commits 64460ee onward change only docs and
+this transcript) into a new scratch folder, then from its root, with HOME, USERPROFILE and CLAUDE_CONFIG_DIR pointed at a
 new empty folder (HK_HOST_TOML and PAPER_DISTILL_HOME unset, so verify/run_controls.py supplies its own):
   python -X utf8 verify/run_controls.py <new scratch dir>
-Three runs. Optional or newly required dependencies are blocked with `_control/_lib/block_imports.py` (a sitecustomize
-import hook that raises ImportError for the named modules, or drops the PATH folders of the named executables); its
-`--probe` output is pasted before each blocked run. Every line below is verbatim except the run labels.
-Run 3 hides `node`, which v1.2.0 needs for the walkthrough data check of `build.py selftest` (K3): the probe cannot
-test an executable (it prints only the json control), so the hide is evidenced by the K3 result alone, and the cause of
-that K3 mismatch was not read from the selftest's own output in this run.
-The two required Python dependencies (jsonschema, playwright) were blocked at v1.1.0 (transcript below) and not
-re-blocked here: that run is the evidence that their absence fails K1/K3/K4 visibly.
+Five runs. A dependency is blocked with the maintainer's local release tool `block_imports.py` (not shipped in this
+repository): a sitecustomize import hook on PYTHONPATH that raises ImportError for the named modules, or drops the PATH
+folders of the named executables. Its `--probe` output is pasted before each blocked run. The controls start no
+`python -I` / `-E` child, so the probe lines marked "-I child ... not covered in this mode" do not apply. Every line below
+is verbatim except the run labels.
+Run 3 hides `node`, which the walkthrough data check of `build.py selftest` (K3) needs. The probe cannot test an
+executable (it prints only the json control), so the hide is evidenced by the environment line (`node absent`) and by the
+K3 output read separately below, whose cause line is the walkthrough check's own message.
 
 == run 1: empty home, every dependency present (PowerPoint installed on this machine)
 exit code 0
-env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1
+env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1, node v24.22.1
 K1   render_story.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
 K2   lab_deck.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
 K3   build.py selftest: exit 0, 'selftest: ALL PASS' found -> ok
 K4   test_fill_gate.py : exit 0, 'test_fill_gate: PASS' found -> ok
 K5a  glossary.py --selftest: exit 0, 'selftest OK' found -> ok
-K5b  paper-distill pytest: exit 0, 51 passed in 3.92s -> ok
+K5b  paper-distill pytest: exit 0, 51 passed in 3.03s -> ok
 K6   verify_run: shipped V2 PASS, FAIL lines 0 (exit 0) vs quote altered at paper_says/conclusion_quote V2 WARN (exit 0) -> ok
 K7a  verify_story: shipped exit 0, V2 FAIL False vs entry_point.why emptied exit 2, V2 FAIL True -> ok
 K7b  verify_story: shipped V11 FAIL False vs drift[0].quote altered exit 2, V11 FAIL True -> ok
@@ -27,20 +27,24 @@ K8   make_paper.py text-layer sha256: shipped 47a2aa796d1f7327 vs regenerated 47
 controls: 10 of 10 ok
 
 == run 2: empty home, PowerPoint blocked (pywin32 modules win32com, pythoncom, pywintypes raise ImportError)
-block_imports: python modules blocked ['win32com', 'pythoncom', 'pywintypes']; executables hidden -
+block_imports: python modules blocked ['win32com', 'pythoncom', 'pywintypes']; executables hidden -; mode PYTHONPATH (-I children NOT covered)
 probe win32com: BLOCKED (want BLOCKED) -> ok
+probe win32com (-I child): IMPORTED (want BLOCKED) -> not covered in this mode
 probe pythoncom: BLOCKED (want BLOCKED) -> ok
+probe pythoncom (-I child): IMPORTED (want BLOCKED) -> not covered in this mode
 probe pywintypes: BLOCKED (want BLOCKED) -> ok
+probe pywintypes (-I child): IMPORTED (want BLOCKED) -> not covered in this mode
 probe json: IMPORTED (want IMPORTED) -> ok
+probe json (-I child): IMPORTED (want IMPORTED) -> ok
 exit code 0
-block_imports: python modules blocked ['win32com', 'pythoncom', 'pywintypes']; executables hidden -
-env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1
+block_imports: python modules blocked ['win32com', 'pythoncom', 'pywintypes']; executables hidden -; mode PYTHONPATH (-I children NOT covered)
+env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1, node v24.22.1
 K1   render_story.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
 K2   lab_deck.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
 K3   build.py selftest: exit 0, 'selftest: ALL PASS' found -> ok
 K4   test_fill_gate.py : exit 0, 'test_fill_gate: PASS' found -> ok
 K5a  glossary.py --selftest: exit 0, 'selftest OK' found -> ok
-K5b  paper-distill pytest: exit 0, 51 passed in 5.45s -> ok
+K5b  paper-distill pytest: exit 0, 51 passed in 2.38s -> ok
 K6   verify_run: shipped V2 PASS, FAIL lines 0 (exit 0) vs quote altered at paper_says/conclusion_quote V2 WARN (exit 0) -> ok
 K7a  verify_story: shipped exit 0, V2 FAIL False vs entry_point.why emptied exit 2, V2 FAIL True -> ok
 K7b  verify_story: shipped V11 FAIL False vs drift[0].quote altered exit 2, V11 FAIL True -> ok
@@ -49,17 +53,18 @@ controls: 10 of 10 ok
 block_imports: child exit 0
 
 == run 3: empty home, node hidden (executable dropped from PATH)
-block_imports: python modules blocked -; executables hidden ['node']
+block_imports: python modules blocked -; executables hidden ['node']; mode PYTHONPATH (-I children NOT covered)
 probe json: IMPORTED (want IMPORTED) -> ok
+probe json (-I child): IMPORTED (want IMPORTED) -> ok
 exit code 1
-block_imports: python modules blocked -; executables hidden ['node']
-env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1
+block_imports: python modules blocked -; executables hidden ['node']; mode PYTHONPATH (-I children NOT covered)
+env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1, node absent
 K1   render_story.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
 K2   lab_deck.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
 K3   build.py selftest: exit 1, 'selftest: ALL PASS' absent -> MISMATCH
 K4   test_fill_gate.py : exit 0, 'test_fill_gate: PASS' found -> ok
 K5a  glossary.py --selftest: exit 0, 'selftest OK' found -> ok
-K5b  paper-distill pytest: exit 0, 51 passed in 4.73s -> ok
+K5b  paper-distill pytest: exit 0, 51 passed in 2.24s -> ok
 K6   verify_run: shipped V2 PASS, FAIL lines 0 (exit 0) vs quote altered at paper_says/conclusion_quote V2 WARN (exit 0) -> ok
 K7a  verify_story: shipped exit 0, V2 FAIL False vs entry_point.why emptied exit 2, V2 FAIL True -> ok
 K7b  verify_story: shipped V11 FAIL False vs drift[0].quote altered exit 2, V11 FAIL True -> ok
@@ -67,9 +72,70 @@ K8   make_paper.py text-layer sha256: shipped 47a2aa796d1f7327 vs regenerated 47
 controls: 9 of 10 ok; MISMATCH: K3
 block_imports: child exit 1
 
-Reading: with every dependency present and with PowerPoint blocked the controls are 10 of 10 ok; without Node.js K3
-fails (9 of 10, MISMATCH K3) and the other nine stay ok. The K2 PowerPoint-COM failure seen once at v1.1.0 (run 1
-of the older transcript below) did not recur in these three runs.
+== run 3b: the K3 command by itself (build.py selftest) with node hidden, tail of its output (the cause of the K3 mismatch)
+  sample-html-explainer.html untouched
+[pptx-explainer@4] build FAIL
+  content         : FAIL
+    - walkthrough: section[walk].blocks[1]: walkthrough: node is needed to check walkthrough data (the player model runs in node); install Node.js
+  sample-pptx-explainer.pptx untouched
+[html-explainer] unit tests: Ran 15 tests in 1.933s | FAILED (failures=1, errors=3)
+[pptx-explainer] unit tests: Ran 1 test in 0.000s | FAILED (errors=1)
+FAIL - control golden sample validates: got ['walkthrough: section[walk].blocks[1]: walkthrough: node is needed to check walkthrough data (the player model runs in node); install Node.js'], expected []
+FAIL - html-explainer: golden sample build failed
+FAIL - pptx-explainer: golden sample build failed
+FAIL - html-explainer: unit tests failed
+FAIL - pptx-explainer: unit tests failed
+selftest: 5 FAIL
+block_imports: child exit 1
+
+== run 4: empty home, jsonschema blocked
+block_imports: python modules blocked ['jsonschema']; executables hidden -; mode PYTHONPATH (-I children NOT covered)
+probe jsonschema: BLOCKED (want BLOCKED) -> ok
+probe jsonschema (-I child): IMPORTED (want BLOCKED) -> not covered in this mode
+probe json: IMPORTED (want IMPORTED) -> ok
+probe json (-I child): IMPORTED (want IMPORTED) -> ok
+exit code 1
+block_imports: python modules blocked ['jsonschema']; executables hidden -; mode PYTHONPATH (-I children NOT covered)
+env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1, node v24.22.1
+K1   render_story.py --selftest: exit 2, 'SELFTEST PASS' absent -> MISMATCH
+K2   lab_deck.py --selftest: exit 1, 'SELFTEST PASS' absent -> MISMATCH
+K3   build.py selftest: exit 1, 'selftest: ALL PASS' absent -> MISMATCH
+K4   test_fill_gate.py : exit 0, 'test_fill_gate: PASS' found -> ok
+K5a  glossary.py --selftest: exit 0, 'selftest OK' found -> ok
+K5b  paper-distill pytest: exit 0, 51 passed in 2.09s -> ok
+K6   verify_run: shipped V2 PASS, FAIL lines 0 (exit 0) vs quote altered at paper_says/conclusion_quote V2 WARN (exit 0) -> ok
+K7a  verify_story: shipped exit 0, V2 FAIL False vs entry_point.why emptied exit 2, V2 FAIL True -> ok
+K7b  verify_story: shipped V11 FAIL False vs drift[0].quote altered exit 2, V11 FAIL True -> ok
+K8   make_paper.py text-layer sha256: shipped 47a2aa796d1f7327 vs regenerated 47a2aa796d1f7327 -> ok
+controls: 7 of 10 ok; MISMATCH: K1, K2, K3
+block_imports: child exit 1
+
+== run 5: empty home, playwright blocked
+block_imports: python modules blocked ['playwright']; executables hidden -; mode PYTHONPATH (-I children NOT covered)
+probe playwright: BLOCKED (want BLOCKED) -> ok
+probe playwright (-I child): IMPORTED (want BLOCKED) -> not covered in this mode
+probe json: IMPORTED (want IMPORTED) -> ok
+probe json (-I child): IMPORTED (want IMPORTED) -> ok
+exit code 1
+block_imports: python modules blocked ['playwright']; executables hidden -; mode PYTHONPATH (-I children NOT covered)
+env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1, node v24.22.1
+K1   render_story.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
+K2   lab_deck.py --selftest: exit 1, 'SELFTEST PASS' absent -> MISMATCH
+K3   build.py selftest: exit 1, 'selftest: ALL PASS' absent -> MISMATCH
+K4   test_fill_gate.py : exit 2, 'test_fill_gate: PASS' absent -> MISMATCH
+K5a  glossary.py --selftest: exit 0, 'selftest OK' found -> ok
+K5b  paper-distill pytest: exit 0, 51 passed in 2.04s -> ok
+K6   verify_run: shipped V2 PASS, FAIL lines 0 (exit 0) vs quote altered at paper_says/conclusion_quote V2 WARN (exit 0) -> ok
+K7a  verify_story: shipped exit 0, V2 FAIL False vs entry_point.why emptied exit 2, V2 FAIL True -> ok
+K7b  verify_story: shipped V11 FAIL False vs drift[0].quote altered exit 2, V11 FAIL True -> ok
+K8   make_paper.py text-layer sha256: shipped 47a2aa796d1f7327 vs regenerated 47a2aa796d1f7327 -> ok
+controls: 7 of 10 ok; MISMATCH: K2, K3, K4
+block_imports: child exit 1
+
+Reading: with every dependency present and with PowerPoint blocked the controls are 10 of 10 ok. Each required
+dependency, blocked alone, fails visibly instead of passing: without Node.js K3 is MISMATCH (9 of 10; its own output says
+"node is needed ... install Node.js"); without jsonschema K1, K2 and K3 are MISMATCH (7 of 10); without playwright K2, K3
+and K4 are MISMATCH (7 of 10). The K2 PowerPoint-COM failure seen once at v1.1.0 (older transcript below) did not recur.
 
 ================================================================================================
 Earlier transcript (v1.1.0 candidate, kept verbatim; it holds the jsonschema / playwright blocked runs)
