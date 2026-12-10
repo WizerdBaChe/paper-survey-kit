@@ -23,9 +23,9 @@ script; nothing is judged by taste where a determinable check exists.
 | component | path | role |
 |---|---|---|
 | paper-distill | `reference-impl/skills/paper-distill/` | ingest (PDF / text / JATS → `source/`), probe (structure + anomalies), glossary, crop, units, verify_run, library |
-| paper-story | `reference-impl/skills/paper-story/` | render_story (gates S1–S20 + explainer), story_explainer (story.json + cards.json → `explainer/1` content), verify_story (V1–V23, run by another session), lab_deck (formal PPTX, gates L1–L14, `--venue default|lab-meeting`), relations (`rg.py` reader for the people / group / paper relation layer; `unavailable` when `rg.py` is absent, which is the kit's normal state), lab_base (cover-picture helper) |
-| carriers | `reference-impl/tools/carriers/` | `build.py`: content file `*.explainer.json` → stamped HTML (`html-explainer`) or PPTX (`pptx-explainer`); `check` says ok / unstamped / edited / stale |
-| page-fill gate | `reference-impl/tools/page-fill-gate/` | measures how much of the viewport a built page fills (class `deck` / `document-long`), two-sided fixtures |
+| paper-story | `reference-impl/skills/paper-story/` | render_story (gates S1–S23 + explainer), story_explainer (story.json + cards.json → `explainer/1` content; `--survey` → a survey explainer), survey (reader of `assets/survey.schema.json`, shared by the explainer and the deck), verify_story (V1–V26, run by another session), lab_deck (formal PPTX, gates L1–L16, `--venue default|lab-meeting`, `--survey`), relations (`rg.py` reader for the people / group / paper relation layer; `unavailable` when `rg.py` is absent, which is the kit's normal state), lab_base (cover-picture helper) |
+| carriers | `reference-impl/tools/carriers/` | `build.py`: content file `*.explainer.json` → stamped HTML (`html-explainer`) or PPTX (`pptx-explainer`); `check` says ok / unstamped / edited / stale; `explainer/3` adds a `walkthrough` block (one SVG, one step list; `common/walkthrough.py` + `common/vendor/step-player/`); `HOSTS.md` is the host-embed contract (HE-1..HE-10) for putting a component into an existing site |
+| page-fill gate | `reference-impl/tools/page-fill-gate/` | measures how much of the viewport a built page fills (class `deck` / `document-long` / `article-column` / `canvas`), two-sided fixtures |
 | machine roots | `reference-impl/hooks/_lib/roots.py` (+ `tree.py`, `hosts.py`) | reads `adapt/host.toml` or `HK_HOST_TOML`; every optional root may be `none` |
 
 Call graph: `ingest.py` → run folder → (`probe`, `glossary`, `crop`/`crop_all`, `units`) → model authors
@@ -52,6 +52,8 @@ optional `lab_deck.py`. The two skills share `ingest.py`, `crop.py`, `library.py
   numbers) + a narrative reading (`keypoint_description`) + `bindings[]` mapping each role to this paper (S15).
 - Every drift row carries the paper's own words in `quote`; S10 finds each quote verbatim in `source/paper.txt`.
 - Coverage: every section, figure and table of `source/structure.json` is cited or named in `coverage.skipped[]` with a why (S11); every probe anomaly is classified (S12); the ten-kind drift checklist is declared found / none (S13).
+- Presentation profile (schema `story@7`, `references/presentation-profiles.md`): each paper declares one profile (`device`, `review`, `generic`, plus the drafts `empirical-data` and `ml-pipeline`; undeclared @7 = `generic`, @6 = `device`) that sets the tile order, table labels, the conditions a Result number must carry and the allowed evidence tags; a slot the paper lacks is declared in `presentation.slots_missing[]` with a why, never filled by another figure (S21–S23).
+- A multi-paper survey (`assets/survey.schema.json`) adds a selection page and a comparison page to the default deck venue and puts both in the notes of the minimal venue (L15); a comparison number must occur in its paper's `story.json` (L16).
 - Two product classes, never converted into each other: class A `paper-explainer.html` (practice,
   readable, not presentable), class B `lab-deck.pptx` / `lab-onepage.pptx` (formal, English slides,
   explicit request only; `references/formal-deck.md`).
@@ -124,7 +126,7 @@ Visual acceptance (the explainer page and the deck as a person sees them) is a h
 Origin = the author's `~/.claude` at the release date. `reference-impl/` keeps the origin's layout.
 Not shipped: `paper-distill/evals/*` and `paper-story/evals/*` except the four control fixtures the code
 reads, `paper-distill/archive/`, `carriers/samples/built/`, `__pycache__`, `paper-story/references/field-test-history.md`,
-`page-fill-gate/class_census.py`, and the research-graph tool the relation layer reads (`tools/research-graph/`).
+the origin's template reference of `paper-story/references/` (replaced by the overlay), `page-fill-gate/class_census.py`, and the research-graph tool the relation layer reads (`tools/research-graph/`).
 From `tools/blank-space-gauge/` only `layouts.json` ships (the fill gate's canvas class reads it). The list of unshipped origin
 paths is `verify/unshipped_paths.txt`.
 
@@ -138,11 +140,14 @@ paths is `verify/unshipped_paths.txt`.
 | E6 | `skills/paper-story/references/talk-conventions.md`, `skills/paper-story/references/presentation-formats.md`, `skills/paper-story/assets/story.schema.json` | every example sentence quoted from a labmate's talk notes is replaced by an invented sentence in the same register (the fictional paper's domain); the patterns, counter-examples and rules are unchanged and the file says so; a reference-deck folder name, a private analysis note's path and file name, and an opaque criterion id are removed |
 | E7 | `skills/paper-distill/references/reading-method.md` | two provenance rows keep their sources (a public resource site, a public post) but drop the private file paths |
 | E8 | (dropped at v1.1.0) | the anchor it edited no longer exists in the origin's SKILL.md (the field-test history moved to an unshipped reference); the slimmed SKILL.md was re-screened instead |
-| E9 | `skills/paper-story/SKILL.md`, `skills/paper-story/scripts/lab_deck.py` | a template journal logo's name is generalised in two places; the nickname of the origin's base decks becomes "lab base deck"; a session id inside a ruling's provenance is removed (dates kept) |
-| E10 | `tools/page-fill-gate/page_classes.json` | the machine-wide census root list (the owner's work folders) → `<projects>`, `<work>`, `<share>`, `<course-notes>` |
+| E9 | `skills/paper-story/scripts/lab_deck.py`, `skills/paper-story/scripts/relations.py` | a template journal logo's name is generalised; the nickname of the origin's base decks becomes "lab base deck"; a session id inside a ruling's provenance is removed (dates kept). The third occurrence, in `skills/paper-story/SKILL.md`, left the origin by v1.2.0 and its edit was dropped |
+| E10 | (dropped at v1.2.0) | the origin's `page_classes.json` census root list now holds environment tokens instead of the owner's work folders, so the kit copy needs no edit |
 | E11 | `skills/paper-story/scripts/lab_base.py` | the base-deck nickname and a template logo's name in its docstring and one function docstring are generalised; the user-ruling quote becomes a neutral sentence |
 | E12 | — | dropped before the v1.1.0 tag: the `cover_gate` `TypeError` with no template folder is fixed at the origin, so the kit copy needs no edit |
 | E13 | `skills/paper-story/scripts/lab_deck.py` | the five L13 selftest controls print SKIP, not BAD, when the gate has no template cover to compare against (`--base blank`) |
+| E14 | `skills/paper-story/SKILL.md`, `tools/carriers/HOSTS.md`, `tools/carriers/html-explainer/asset-choices.json` | v1.2.0: the origin research group's name where a venue sentence breaks across a line is dropped from the sentence; the school's name and its notes site's folder in the host list and in one theme-layer ruling note become "a course-notes site" / `<course-notes>` / "school-template" |
+| R8 | all text files | v1.2.0: the lower-case spelling of the origin's lab-meeting venue in the survey-notes function name, five selftest names and two selftest messages becomes `lab` / `lab-meeting` (so the shipped selftests still pass) |
+| R9 | all text files | v1.2.0: session ids in three provenance lines (a presentation-profile reference, the host-embed contract and one carrier note) are removed, dates and rulings kept; the screen gains a `session-id` pattern |
 | R6 | all text files | the venue id and the names of the origin's own lab meeting in prose, test names and CLI help become the neutral `lab-meeting` / "lab meeting" (code, `--venue` choices, selftests and docs together, so the shipped selftests pass) |
 | R7 | all text files | the date and recording timestamp of the origin's lab meeting in venue prose become what the page is ("minimal lab-meeting page", "the advisor's remark at a lab meeting"); the screen gains a `meeting-date` pattern |
 | R5 | `tools/page-fill-gate/README.md` | the origin research project's internal folder and file names (its deck build gate, its dossier and discussion-pack tests, a scratch script) → what they are, marked not shipped |
@@ -150,7 +155,7 @@ paths is `verify/unshipped_paths.txt`.
 | R2 | all text files | the origin's lab-template reference is not shipped; every pointer to it now names `references/formal-deck.md` |
 | R3 | all text files | labmates' and a conference speaker's deck names (used as style precedents) → "labmate deck A–E" / "deck F" (the two "course notes" token rules of v1.0.x were dropped at v1.1.0: the strings left the origin) |
 | X1 | `examples/library/index.json`, `examples/library/Placeholder2026_wax-delay-bridges/_meta.json` | the example run's absolute library folder (written by `ingest.py` / `library.py`) → `<PAPER_DISTILL_HOME>`; `library.py` resolves entries by that path, so on your machine re-register the run (`library.py register`) before using library commands on it. The run's captions were re-checked and its figures re-cropped once the control fixtures were in place (`source/figures.json` `caption_check.controls = ok`; the re-cut crops are byte-identical) |
-| O1 | `skills/paper-story/references/formal-deck.md` | NEW, written for this pack: the template-free replacement of the origin's lab-template reference (same section numbers; no template facts, people or paths) |
+| O1 | `skills/paper-story/references/formal-deck.md` | NEW, written for this pack: the template-free replacement of the origin's lab-template reference (same section numbers; no template facts, people or paths); v1.2.0 adds §8 (the class-B deliverable statement), the survey rows of §7 and gates L15 / L16 |
 
 The edits are applied by the maintainer's refresh script, which also screens every shipped text file
 against a private names list with planted positives; that script and the list are not shipped.

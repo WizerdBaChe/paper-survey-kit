@@ -62,7 +62,7 @@
 把下面這段貼給 Claude Code（或其他能讀檔、跑 Python 的 agent）：
 
 ```text
-請讀 https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.1.0 （固定在 tag v1.1.0，不要用 main）裡的 AGENTS.md，照它的步驟：
+請讀 https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.2.0 （固定在 tag v1.2.0，不要用 main）裡的 AGENTS.md，照它的步驟：
 1. 先跑 verify/run_controls.py，把結果和 verify/controls_run.txt 對照後告訴我；
 2. 列出 BUILD-SPEC §8 裡哪些路徑要對應到我的環境，等我確認；
 3. 確認後把兩個 skill 和它們需要的工具裝進我的 ~/.claude。
@@ -75,7 +75,7 @@
 
 **整體流程：一篇論文，兩種讀法，同一個資料夾**（圖中名詞對應 SKILL.md 的節點 N0–N6；正式簡報只在明確要求時做）
 
-<img src="docs/assets/pipeline.zh-TW.png" alt="流程圖：論文 PDF 經過取用與結構探針，分成 paper-distill 證據審計（IMRaD 骨架、主張審計、讀圖卡）與 paper-story 敘事重建（主軸、故事線與偏移、邏輯抽取）兩條線，都經過檢查閘 S1–S20、V1–V23、L1–L14，產出練習用說明頁與英文正式簡報" width="100%">
+<img src="docs/assets/pipeline.zh-TW.png" alt="流程圖：論文 PDF 經過取用與結構探針，分成 paper-distill 證據審計（IMRaD 骨架、主張審計、讀圖卡）與 paper-story 敘事重建（主軸、故事線與偏移、邏輯抽取）兩條線，都經過檢查閘 S1–S23、V1–V26、L1–L16，產出練習用說明頁與英文正式簡報" width="100%">
 
 文字版（同一張流程）：
 
@@ -85,22 +85,23 @@ flowchart LR
   B --> C[paper-distill<br/>證據審計 cards.json]
   C --> D[verify_run<br/>另一個 session 驗]
   C -- 引用判定詞 --> E[paper-story<br/>敘事重建 story.json]
-  E --> F[render_story<br/>S1–S20]
+  E --> F[render_story<br/>S1–S23]
   F --> G[說明頁 HTML]
-  F --> H[verify_story<br/>V1–V23]
-  E -. 明確要求才做 .-> I[正式簡報 PPTX<br/>空白底 L1–L14]
+  F --> H[verify_story<br/>V1–V26]
+  E -. 明確要求才做 .-> I[正式簡報 PPTX<br/>空白底 L1–L16]
 ```
 
-## 這版有什麼（v1.1.0）
+## 這版有什麼（v1.2.0）
 
-- **報告場合分兩種版型**：`lab_deck.py --venue default|lab-meeting`。`default` 是完整版（Key point 條、關聯頁）；
-  `lab-meeting` 是極簡的一頁式（不印 Key point 條，口號與邏輯鏈轉折放進講者備忘稿，沒有關聯頁）。新檢查閘 L14 兩邊都查。
-- **作者與推定的研究群一行**：兩種版型都會在期刊標籤旁印出「第一作者 et al. · Group: …（inferred）」；
-  取用順序是自己寫的、圖資料庫推定的、都沒有就不印，不會編造。
-- **人物與關聯**：說明頁多一段「人物與關聯」，完整版簡報多一張關聯頁，把這篇和別篇、作者與研究群連起來。
-  它讀 research graph（`rg.py`），這個圖資料庫**不在這個 repo 裡**：沒有它時整段印「庫內無資料」和原因，其餘照常跑。
-- 其他：封面不留範本殘餘（L13）、檢查閘 L1–L14、頁面填滿檢查加手機寬度與固定畫布類別、說明頁載體支援 `explainer/2`。
-- 前一版（v1.0.0）：兩個 skill 完整公開、無模板空白底簡報、虛構示範論文與雙側驗收腳本。完整清單見 [`CHANGELOG.md`](CHANGELOG.md)。
+- **每篇論文宣告一種呈現形式（presentation profile）**：`story@7` 的 `presentation.profile`（`device`、`review`、`generic` 三種可用，`empirical-data` 與 `ml-pipeline` 是草稿）
+  決定圖的順序、表格標籤、結果數字要附的條件與證據標籤；這篇沒有的欄位要寫進 `slots_missing[]` 並說明原因，不拿別張圖湊數。
+  新檢查閘 S21–S23（對應 V24–V26）查這三件事。
+- **多篇 survey 的選文頁與比較頁**：`lab_deck.py --survey` / `story_explainer.py --survey` 讀 `assets/survey.schema.json`；
+  完整版簡報在封面後加「選文」頁、在最後一篇後加「比較」頁，極簡版把兩者放進講者備忘稿（L15）；比較表裡的數字必須出現在該篇的 `story.json`（L16）。
+- **說明頁載體多了逐步說明區塊**：`explainer/3` 的 `walkthrough` 是一張 SVG 加每一步改圖上狀態的資料，附播放器與逐步拍照檢查；
+  `tools/carriers/HOSTS.md` 寫了「把元件放進既有網站」的接口規範。頁面填滿檢查新增 `article-column`（單欄閱讀）類別；`paper-distill` 的讀圖表多了元件量測圖（發光光譜、TLM、能帶圖等）的列。
+- 前一版（v1.1.0）：兩種報告版型（`--venue default|lab-meeting`）、作者與推定研究群一行、人物與關聯層（讀 `rg.py`，**不在這個 repo 裡**，沒有時印「庫內無資料」）、封面不留範本殘餘（L13）。
+- 更早（v1.0.0）：兩個 skill 完整公開、無模板空白底簡報、虛構示範論文與雙側驗收腳本。完整清單見 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 你想要……就讀……
 

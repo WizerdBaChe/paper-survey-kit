@@ -16,8 +16,8 @@ paper-survey-kit/
 │   └── assets/                    README 圖片 + build_assets.py（重產所有圖）+ src/（圖的原始頁）
 ├── reference-impl/                原始碼的位元組副本（佈局同 ~/.claude，相對路徑可解析）
 │   ├── skills/paper-distill/      證據審計：ingest、probe、glossary、crop、units、verify_run、library
-│   ├── skills/paper-story/        敘事重建：render_story（S1–S20）、story_explainer、verify_story（V1–V23）、lab_deck（L1–L14，--venue default|lab-meeting）、relations（人物與關聯，讀 rg.py；沒有就印「庫內無資料」）、lab_base
-│   ├── tools/carriers/            內容檔 → 蓋章的 HTML / PPTX（html-explainer、pptx-explainer）
+│   ├── skills/paper-story/        敘事重建：render_story（S1–S23）、story_explainer、verify_story（V1–V26）、lab_deck（L1–L16，--venue default|lab-meeting，--survey）、survey（survey.json 讀取，說明頁與簡報共用）、relations（人物與關聯，讀 rg.py；沒有就印「庫內無資料」）、lab_base；story@7 的呈現形式登錄表在 references/presentation-profiles.md
+│   ├── tools/carriers/            內容檔 → 蓋章的 HTML / PPTX（html-explainer、pptx-explainer）；explainer/3 的逐步說明區塊（common/walkthrough.py + vendor/step-player/）；HOSTS.md 網站端接口規範
 │   ├── tools/page-fill-gate/      量頁面填滿度
 │   ├── tools/blank-space-gauge/   只有 layouts.json（填滿檢查的固定畫布類別讀它）
 │   └── hooks/_lib/                roots.py / tree.py / hosts.py：機器根目錄
@@ -36,10 +36,10 @@ flowchart LR
   PRB --> CARDS[cards.json<br/>模型撰寫]
   CARDS --> VR[verify_run.py<br/>V1–V13]
   CARDS --> STORY[story.json<br/>模型撰寫]
-  STORY --> RS[render_story.py<br/>S1–S20]
+  STORY --> RS[render_story.py<br/>S1–S23]
   RS --> SE[story_explainer.py] --> CB[tools/carriers/build.py<br/>html-explainer] --> HTML[paper-explainer.html]
-  RS --> VS[verify_story.py<br/>V1–V23，另一個 session 跑]
-  STORY -. 明確要求才做 .-> LD[lab_deck.py<br/>L1–L14，空白底 4:3] --> PPTX[lab-deck.pptx]
+  RS --> VS[verify_story.py<br/>V1–V26，另一個 session 跑]
+  STORY -. 明確要求才做 .-> LD[lab_deck.py<br/>L1–L16，空白底 4:3] --> PPTX[lab-deck.pptx]
   CB --> FG[page-fill-gate]
 ```
 
@@ -57,7 +57,7 @@ sequenceDiagram
   A->>S: verify_run.py
   A->>A: 寫 story.json（每一步附為什麼、偏移附原文）
   A->>S: render_story.py（先寫出頁面，再跑檢查閘）
-  S-->>A: S1–S20 結果，有 FAIL 就退回修內容
+  S-->>A: S1–S23 結果，有 FAIL 就退回修內容
   R->>S: verify_story.py（作者不能自己驗）
   U->>A: （選用）「正式簡報」
   A->>S: lab_deck.py --base blank
@@ -71,6 +71,9 @@ sequenceDiagram
 | 主軸、故事線、偏移的十種徵兆、key point | `reference-impl/skills/paper-story/SKILL.md` 與 `references/` |
 | 說明頁的版面 | `reference-impl/tools/carriers/html-explainer/`（改載體，所有產出一起變；不要手改 HTML） |
 | 正式簡報的版面規則 | `reference-impl/skills/paper-story/scripts/lab_deck.py`、`references/formal-deck.md` |
+| 另一種論文（綜述、資料型）怎麼排圖與表 | `reference-impl/skills/paper-story/references/presentation-profiles.md`（呈現形式登錄表：`device`、`review`、`generic` 是 live；`empirical-data`、`ml-pipeline` 是草稿，第一次真跑才算校準） |
+| 多篇 survey 的選文頁與比較頁 | `reference-impl/skills/paper-story/assets/survey.schema.json`、`scripts/survey.py`、`references/formal-deck.md` §7 |
+| 說明頁放逐步說明（一張圖、每步改狀態） | `reference-impl/tools/carriers/README.md`（`explainer/3`）、`tools/carriers/HOSTS.md`（放進既有網站的接口） |
 | 換成自己實驗室的投影片模板 | 放兩份只有標題頁的 deck 到 `<PAPER_HOME>/_templates/`，改用 `--base template` |
 | 資料夾放哪裡 | 環境變數 `PAPER_DISTILL_HOME`；機器根目錄看 `verify/host.toml` |
 
@@ -78,6 +81,7 @@ sequenceDiagram
 
 - Windows 11、Python 3.12.7（實測環境）。其他 OS 未實測。
 - 套件：`pymupdf python-pptx pillow lxml jsonschema playwright matplotlib pytest`，再跑 `python -m playwright install chromium`。
+- 逐步說明區塊（`explainer/3` `walkthrough`）的資料檢查要用 Node.js（`node` 在 PATH 上）；沒有時 `build.py` 對含這種區塊的內容檔回報「需要 node」並停止，不蓋章。
 - `HK_HOST_TOML` 指向 `verify/host.toml`（或複製到 `~/.claude/adapt/host.toml`）；`PAPER_DISTILL_HOME` 指向論文庫。
 - `lab_deck.py --render`（用 PowerPoint 量版面，L10）需要 Windows + PowerPoint；不加 `--render` 也能產簡報。
 

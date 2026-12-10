@@ -3,6 +3,32 @@
 All notable changes to this repository. Versions follow semantic versioning: minor = new capability,
 patch = fix.
 
+## [1.2.0] - 2026-12-10
+
+New capability: presentation profiles, survey pages and a walkthrough block; the shipped files move to the
+origin's state of 2026-12-10 (origin commit `4e46f0a`: 32 files of `reference-impl/` changed against v1.1.0 and 15 added).
+
+- `paper-story`: a presentation-profile registry (`references/presentation-profiles.md`, schema `story@7`,
+  `presentation.profile`): `device`, `review`, `generic` live, `empirical-data` and `ml-pipeline` drafts. A slot the
+  paper lacks is declared in `presentation.slots_missing[]` with a why, never filled by another figure. New gates
+  S21 (Result numbers with the profile's conditions and evidence tags), S22 (an author adjective in the Conclusion
+  cell needs a number or an author-claim marker) and S23 (every profile slot has a tile or a declared absence);
+  `verify_story.py` reports them as V24–V26.
+- Survey layer: `assets/survey.schema.json` and `scripts/survey.py`; `lab_deck.py --survey` adds a selection page and
+  a comparison page to the `default` venue and puts both in the notes of `lab-meeting` (gate L15); gate L16 WARNs on
+  a comparison number that does not occur in its paper's `story.json`; `story_explainer.py --survey` builds a survey
+  explainer. `references/formal-deck.md` gains the survey rows of §7 and a new §8 (the class-B deliverable statement).
+- Carriers: `explainer/3` adds a `walkthrough` block (one SVG and a step list; `common/walkthrough.py`,
+  `common/walkthrough_model.js`, `common/vendor/step-player/`, a gate test and a sample figure), `common/asset-choices.json`
+  and `tools/carriers/HOSTS.md` (host-embed contract HE-1..HE-10). The walkthrough data check runs in Node.js, so
+  `node` is now needed by `build.py selftest` (see the dependency note in `docs/DEVELOPER.md`).
+- Page-fill gate: an `article-column` class (one fixed-measure reading column) with a known-good and a known-bad
+  fixture; `paper-distill/references/figure-reading.md` gains device-measurement rows.
+- Declared edits: E9's `SKILL.md` anchor and E10 dropped (the origin no longer carries those strings); E14, R8 and R9
+  added (`docs/BUILD-SPEC.md` §9); rule counts R1, R2 and R6 follow the larger origin; the screen gains a `session-id`
+  pattern; the overlay `formal-deck.md` adds §8 and the survey rows.
+- Not changed: the example run is still the v1.0.1 build, so it shows no survey pages, relations or walkthrough.
+
 ## [1.1.0] - 2026-11-18
 
 New capability: venue profiles, an author / group line and a relation layer in `paper-story`; the shared

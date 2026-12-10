@@ -52,7 +52,7 @@ python -X utf8 verify/run_controls.py <a-new-empty-dir>
 - `<a-new-empty-dir>` must not exist or be empty and must not overlap the repo: the script copies
   `reference-impl/` and the example run there, mutates the copies, and deletes them.
 - Needs Python 3.12 with `pymupdf python-pptx pillow lxml jsonschema playwright matplotlib pytest`
-  and `python -m playwright install chromium`.
+  and `python -m playwright install chromium`, plus Node.js (`node` on PATH) for the walkthrough block's data check.
 - Compare with `verify/controls_run.txt`: every control line must end in `-> ok` and the asserted values
   must match. Report both to your user. A mismatch on another OS or font set is a finding to read, not a
   reason to edit the scripts.
@@ -88,6 +88,12 @@ Set `PAPER_DISTILL_HOME` to the folder that will hold the paper library.
 - The formal deck has two venue profiles (`lab_deck.py --venue default|lab-meeting`): `default` is the full
   carrier; `lab-meeting` is the minimal one-page shape. Which of your user's venues is the minimal one is
   their decision; do not guess it.
+- Each paper declares a presentation profile (`story@7`, `references/presentation-profiles.md`): `device`, `review` and
+  `generic` are live, `empirical-data` and `ml-pipeline` are drafts that the first real run of that paper kind calibrates.
+  A slot the paper lacks is declared in `slots_missing[]`, never filled with another figure; do not relax S21–S23 to
+  make a paper fit.
+- `lab_deck.py --survey` / `story_explainer.py --survey` read `assets/survey.schema.json` (reader: `scripts/survey.py`).
+  The example run has no survey pages (it was built before them).
 - The skills write Traditional Chinese for class-A output; changing the language is a content decision for
   your user, not a code change.
 
