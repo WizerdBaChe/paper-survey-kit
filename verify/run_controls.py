@@ -46,9 +46,22 @@ def run(args: list[str], cwd: Path | None = None) -> tuple[int, str]:
     return p.returncode, out
 
 
-def report(cid: str, ok: bool, line: str) -> None:
+def missing_dep(out: str) -> str | None:
+    """The required program this machine lacks, read from the tool's own message; None when the output
+    names none. A missing browser or node used to print the same bare MISMATCH as a real defect (Ubuntu
+    cold run, 2026-12-11: K3 and K4 said so in their own output, the summary line did not)."""
+    if "Executable doesn't exist" in out or "playwright install" in out:
+        return "chromium for playwright (python -m playwright install chromium)"
+    if "node is needed" in out:
+        return "Node.js on PATH"
+    return None
+
+
+def report(cid: str, ok: bool, line: str, out: str = "") -> None:
     results.append((cid, ok))
-    print(f"{cid:<4} {line} -> {'ok' if ok else 'MISMATCH'}")
+    dep = None if ok else missing_dep(out)
+    verdict = "ok" if ok else (f"MISSING DEPENDENCY: {dep}" if dep else "MISMATCH")
+    print(f"{cid:<4} {line} -> {verdict}")
 
 
 def fresh_run() -> Path:
@@ -108,7 +121,7 @@ def main() -> int:
         ("K5a", [str(PD / "glossary.py"), "--selftest"], "selftest OK"),
     ):
         rc, out = run(args)
-        report(cid, rc == 0 and want in out, f"{Path(args[0]).name} {' '.join(args[1:])}: exit {rc}, '{want}' {'found' if want in out else 'absent'}")
+        report(cid, rc == 0 and want in out, f"{Path(args[0]).name} {' '.join(args[1:])}: exit {rc}, '{want}' {'found' if want in out else 'absent'}", out)
     rc, out = run(["-m", "pytest", "-q", "-p", "no:cacheprovider", *sorted(str(p.name) for p in PD.glob("test_*.py"))], cwd=PD)
     tail = [l for l in out.splitlines() if re.search(r"\d+ (passed|failed)", l)]
     report("K5b", rc == 0, f"paper-distill pytest: exit {rc}, {tail[-1].strip('= ') if tail else 'no summary'}")
