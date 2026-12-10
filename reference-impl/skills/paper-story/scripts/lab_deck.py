@@ -387,7 +387,7 @@ def bullets_of(items, n=None):
 # ---------------------------------------------------------------- deck (single paper)
 def presenter_of(story, override=None, default="Presenter"):
     """Cover presenter: an explicit --presenter wins, then story.json run.presenter, then the default.
-    Until 2026-09-22 the deck format ignored --presenter and read story.json only (found in the lab share export).
+    Until 2026-09-22 the deck format ignored --presenter and read story.json only (found in a shared export).
     An empty string (flag or story.json) is a decision, not a gap: the cover drops the Presenter line (a deck handed to
     someone else to present, 2026-11-15)."""
     if override is not None:
@@ -429,9 +429,9 @@ def build_deck(run: Path, out: Path, presenter=None, venue="default"):
                 p.alignment = PP_ALIGN.RIGHT
         elif sh.has_text_frame and sh.name.startswith("文字方塊 2"):
             set_text(sh.text_frame, [E.get("authors_line") or ("; ".join(src.get("authors", [])) + f" ({src.get('year', '')})")], size=14)
-    # the template's top-right logo belongs to the base deck's journal (EDS), never to this paper: it always leaves the cover.
+    # the template's top-right logo belongs to the base deck's journal, never to this paper: it always leaves the cover.
     # en.cover_logo (a crop of this paper's journal masthead, e.g. figures/deck/LOGO_cover.png) takes its place; without one the
-    # corner stays empty and gate L13 warns. Until 2026-11-15 a missing cover_logo kept EDS silently (Su2002 deck, user report).
+    # corner stays empty and gate L13 warns. Until 2026-11-15 a missing cover_logo kept that logo silently (Su2002 deck, user report).
     logo = run / E["cover_logo"] if E.get("cover_logo") else None
     if logo and not logo.is_file():
         raise SystemExit(f"en.cover_logo names a file that does not exist: {logo}")
@@ -1434,7 +1434,7 @@ def venue_gate(path: Path, fmt: str, venue: str, slogans=()):
 
 
 def cover_gate(path: Path, fmt: str):
-    """L13 (2026-11-15, Su2002 report: the base deck's EDS journal logo went out on a linguistics paper): the emitted cover keeps
+    """L13 (2026-11-15, Su2002 report: the base deck's journal logo went out on a linguistics paper): the emitted cover keeps
     nothing of the TEMPLATE's own cover except what the generator writes on purpose. Read against the base file itself, so a new
     template is covered without a list: FAIL when a base cover picture (same image bytes) or a base placeholder line (Paper title,
     Journal, Year, Authors, Presenter: NAME, Date: YYYY.MM.DD) survives; WARN on a single-paper cover with no "Source logo"

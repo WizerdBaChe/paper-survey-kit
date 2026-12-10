@@ -151,8 +151,8 @@ at install.
 
 | Host | Marker handler fits at | Runtime rows | Host state today | Gaps to settle at install |
 |---|---|---|---|---|
-| PersonalSite (`<projects>/PersonalSite`, Astro 7.3.8) | a remark plugin in `site/astro.config.mjs` (`markdown.remarkPlugins`); `ProseBody.astro` already maps content markers to presentation | `asset-choices.json` exists (drop-wheel precedent under `site/src/vendor/`) | footer motion switch (`body.paused` + `motionchange`): mirror to `data-host-motion`; no dark theme; no CSP header (`site/public/_headers`) | en edition via `translate.py` (fences masked) and zh-Hans mirror (OpenCC): HE-10 coverage per locale |
-| Course-notes site (`<course-notes>`, pandoc + `_site/build_notes.py`) | pandoc emits the fence as `<pre class="embed">`; `build_notes.py` already post-processes body HTML (`formula_blocks.deriv_rows`) | `asset-choices.json` exists (research-site-shell) | OS reduced motion only, no switch: attribute absent; no theme; password-gated Worker, no CSP found | `build_notes.py` is also imported by the obsidian area build (`build_area.py`): a change is checked against both |
+| A static-site host (Markdown built to HTML) | a Markdown plugin at the build step that expands the fence | an `asset-choices.json` exists | a footer motion switch to mirror onto `data-host-motion`; no dark theme | translated and mirrored editions: HE-10 coverage per locale |
+| A gated notes site (Markdown converted by a document tool) | the converter emits the fence as `<pre class="embed">`; its build script already post-processes body HTML | an `asset-choices.json` exists | OS reduced motion only, no switch: attribute absent; no theme | the build script is shared with a second build: a change is checked against both |
 
 Both hosts can take the component without a rebuild. This was judged from structure and is proved only at install
 (step 4: status `verified`).

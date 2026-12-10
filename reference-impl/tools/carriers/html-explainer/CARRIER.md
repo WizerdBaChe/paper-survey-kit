@@ -87,7 +87,7 @@ Build-wide checks (content validation, generator stamp) belong to `build.py`, no
 
 Reading shell: AssetVault asset `research-site-shell` (`assets/pattern-template/html-css/research-site-shell`,
 promoted 2026-10-18 under D-40 from the candidate of class `reading-shell:document-long`, accepted by the user
-2026-10-04; behaviour contract `CONTRACT.md` SH-1..SH-13), origin repo `<share>/_packs/Claude系統工程演進研究_20261003` (at `<share>/` until 2026-10-21).
+2026-10-04; behaviour contract `CONTRACT.md` SH-1..SH-13), origin: an earlier share pack (its folder moved 2026-10-21).
 Prose layer: AssetVault asset `prose-doc-layer`.
 
 Copy button: AssetVault asset `copy-feedback-button` (`assets/ui-component/vanilla-js/copy-feedback-button`, vendored v11 via `consumers.py take ... --dir vendor --mode sync`). Its JS is an ES module, so it is inlined VERBATIM as `<script type="module">` followed by the carrier's mount snippet (`CODE_MOUNT_JS`), which un-hides each `.codeblock` button and mounts it with `getText` = the `<code>` textContent (the copied text is the displayed text, no second copy in an attribute). Labels 複製 / 已複製 / 複製失敗，請手動選取. JS dead: the button stays `hidden` and the `<pre>` is plain selectable text. Module scripts run deferred, which is harmless here (nothing else reads the button).
@@ -133,7 +133,7 @@ overflow (`scrollWidth`) and console errors. The Browser pane and the playwright
 
 - v13 (2026-12-02): consumes `explainer/3`; new block `walkthrough` (mapping row above), user rulings of that round (carriers swap fast; flows are graphs, not only linear). Steps are drawn by the vault player itself (`common/walkthrough.snapshots`), so the fallback, the deck and the live page cannot disagree on what a step shows. New gate `walkthrough`: with scripts the player builds, one tab per scenario, fallback hidden; without scripts the fallback shows one item per step. Tests `tests/test_walkthrough_gate.py`: good file passes; an unknown format (player refuses), a removed fallback step (7 vs 8) and a removed hide rule each fail with a changed detail; a figure id clashing with the shell is refused; figure CSS is scoped and an @-rule refused.
 - v14 (2026-12-02): fix found by looking at the v13 page: the figure-CSS scope added specificity, so the figure's own `.box{fill}` beat the player's state colours on the live page only (stills were right). The scope is now `:where(step-walkthrough[data-wt="<id>"])` (zero specificity) and the stills are taken from the same scoped figure. `walkthrough` gate adds a parity check: for the first step of each scenario, live computed fill/stroke/visibility/opacity must equal its still's twin element. Control d in `tests/test_walkthrough_gate.py` (scope without `:where`) fails with "live differs from still".
-- v15 (2026-12-08): fix found by a page self-read at 375 px (TI review-reply teaching page): a bare reference URL in `ol.refs` did not wrap and pushed the document 68 px wider than the phone viewport. `ol.refs a{overflow-wrap:anywhere;}`. No gate measures document overflow at the phone viewport yet; that is a `fill_gate` candidate, not built here.
+- v15 (2026-12-08): fix found by a page self-read at 375 px (a teaching page): a bare reference URL in `ol.refs` did not wrap and pushed the document 68 px wider than the phone viewport. `ol.refs a{overflow-wrap:anywhere;}`. No gate measures document overflow at the phone viewport yet; that is a `fill_gate` candidate, not built here.
 
 ## Maintenance
 

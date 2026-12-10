@@ -143,7 +143,7 @@ Rules:
 
 ## 8. The notes voice — the presenter's own (round 7, 2026-09-21; every deck)
 
-Source: the user's final `0921上台版本(中文).pptx` (Mu 2020), notes written by the presenter, ruled 「應該要有
+Source: the user's final deck (Mu 2020), notes written by the presenter, ruled 「應該要有
 的樣子」 (`formal-deck.md` §2c). Compared page by page with the notes paper-story put in the 0914 build (`lab-deck.pptx`).
 Scope (user 2026-09-21: 「全部簡報都照這個改」; the deck's point is 「備註語氣」 and 「圖文搭配」): this section governs the
 notes of EVERY deck — `deck.pages[].notes`, hence the formal deck and the explainer's 口述稿 section (formerly also the class A talk deck and `talk-script.md`) — for every

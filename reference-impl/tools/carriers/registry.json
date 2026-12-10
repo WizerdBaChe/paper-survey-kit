@@ -15,7 +15,7 @@
       "upstream": [
         {"what": "reading shell (side nav, 本節速查 rail, resizable/collapsible columns, hover glossary/ref cards)",
          "from": "<WORK_ROOT>/AssetVault/assets/pattern-template/html-css/research-site-shell", "class": "pattern-template/html-css",
-         "origin": "<SHARE_ROOT>/_packs/Claude系統工程演進研究_20261003"}
+         "origin": "an earlier share pack"}
       ],
       "review_when": "AssetVault `consumers.py check tools/carriers/html-explainer` reports vault-ahead (a newer research-site-shell or prose-doc-layer), or the page-fill-gate class registry changes document-long"
     },
