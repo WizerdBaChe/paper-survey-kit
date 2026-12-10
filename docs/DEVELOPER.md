@@ -114,7 +114,7 @@ python -X utf8 verify/run_controls.py <一個新的空資料夾>
 - PyMuPDF 是 AGPL-3.0（或商業授權），散布你做的東西前要確認授權相容。
 - **依賴與乾淨環境的實測**（[`verify/fresh_clone_run.txt`](../verify/fresh_clone_run.txt)）：從乾淨 clone、HOME 指到空資料夾，
   擋掉 PowerPoint（pywin32）後 10 of 10 ok；擋掉 `jsonschema`（K1、K3 失敗）或 `playwright`（K3、K4 失敗）時控制項會明確失敗而不是通過，
-  所以這兩個是必要依賴，只有 PowerPoint 是選用。在有裝 PowerPoint 的機器上把 USERPROFILE 指到空資料夾時，K2 的 PowerPoint 案例
+  所以這兩個是必要依賴，只有 PowerPoint 是選用。v1.2.0 加了第三個必要依賴 Node.js：把 `node` 從 PATH 拿掉後，乾淨 clone 的 K3 明確失敗（9 of 10，其餘九項 ok），依賴齊全與擋掉 PowerPoint 各為 10 of 10。在有裝 PowerPoint 的機器上把 USERPROFILE 指到空資料夾時，K2 的 PowerPoint 案例
   曾有一次無法開檔、整個 selftest 中斷（9 of 10），原因沒有查清，之後在同樣條件下沒有重現（run 5 為 10 of 10）。
   修正後，PowerPoint 開檔失敗之類的 COM 錯誤一律讓那幾個案例印 SKIP，不再讓 selftest 中斷。
 - **關聯層需要 research graph，這個 repo 沒有附。** `relations.py` 透過 `rg.py --json paper|relate` 讀人物、研究群與論文關聯；

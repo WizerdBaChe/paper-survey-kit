@@ -90,7 +90,10 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 - 不宣稱逐步說明區塊在真實網站裡跑過：`HOSTS.md` 是原作者環境的接口規範，這個 repo 只跑 `build.py selftest` 的範例與壞輸入；播放器檔案的上游比對（AssetVault）同樣是 UNDETERMINED。
 - L13 的五個範本封面自測控制在空白底上印 SKIP（沒有範本可比），所以「封面不留範本殘餘」在這個 repo 只有程式路徑被跑過，
   沒有被範本資料驗證過。
-- 乾淨環境的結果不是全綠：`verify/fresh_clone_run.txt` 記了五次從乾淨 clone、空 HOME 的跑法。擋掉 PowerPoint 後 10 of 10 ok；
+- v1.2.0 的乾淨環境：`verify/fresh_clone_run.txt` 最前面三次從乾淨 clone、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok、
+  把 `node` 從 PATH 拿掉時 K3 明確失敗（9 of 10，其餘九項 ok；這次沒有從 selftest 輸出讀出失敗原因，只由 K3 結果與程式碼 `common/walkthrough.py` 的「需要 node」訊息支持）。
+  jsonschema／playwright 沒有重新擋，沿用下面 v1.1.0 的紀錄。
+- v1.1.0 的乾淨環境不是全綠：同一檔的後半段記了五次從乾淨 clone、空 HOME 的跑法。擋掉 PowerPoint 後 10 of 10 ok；
   有 PowerPoint 又把 USERPROFILE 指到空資料夾時，K2 第一次失敗（9 of 10，原因未查清），修正 COM 錯誤處理後的第五次是 10 of 10
   （PowerPoint 案例實際有跑），所以那次失敗沒有重現、也沒有被解釋；擋掉 jsonschema 或 playwright 時 K1／K3／K4 明確失敗。
 - 不宣稱審計結論正確：腳本只證明「有寫、有出處、引句是原文」，不證明判斷是對的。
