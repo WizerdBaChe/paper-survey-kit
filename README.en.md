@@ -74,7 +74,7 @@ flowchart LR
 ## What's new (v1.2.1)
 
 - **Fix: on Linux, a paper-distill unit test errored instead of skipping** (found by an outside cold run on Ubuntu 24.04): the junction test that needs Windows `cmd` now skips where `cmd` does not exist.
-- **Fix: the explainer's S11 coverage check** crashed on a page-less text unit (`"page": null`); it now judges such a unit only by its section number or heading, never by a stamped page 1. Range locators such as `§16–§22` and `Figs. 2–4` expand to every section or figure inside them; a tail that is not a range (an em dash, a reversed `Table 2-1`, a decimal such as `Fig. 12-13.5 mm`) credits only the first number.
+- **Fix: the explainer's S11 coverage check** crashed on a page-less text unit (`"page": null`); it now judges such a unit only by its section number or heading, never by a stamped page 1. Range locators such as `§16–§22` and `Figs. 2–4` expand to every section or figure inside them; a tail that is not a range (an em dash, a reversed `Table 2-1`, a decimal such as `Fig. 12-13.5 mm`, `14A`, `14th`, `14-fold`) credits only the first number.
 - `verify/run_controls.py` prints `MISSING DEPENDENCY: <which>` when chromium or Node.js is absent, instead of the same `MISMATCH` a real defect prints (still counted as not passed).
 
 v1.2.0:

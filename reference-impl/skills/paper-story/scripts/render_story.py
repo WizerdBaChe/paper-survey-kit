@@ -934,7 +934,10 @@ def s9_relevance(story, G):
 # A range end must look like one: a hyphen or en dash only (an em dash is prose: "Fig. 2 — 3D view"), and the end number
 # must stop there — no further digit ("Fig. 2-100") and no capital or decimal right after it ("3D", "§4.2-1.5"). A tail
 # that does not qualify is simply not a range; the first number still counts (pre-release review 2026-12-11).
-_RANGE_END = r"(?![0-9])(?!(?-i:[A-Z]))(?!\.[0-9])"   # case-sensitive inside re.I: "4a" (a panel) still ends a range
+# A lowercase letter ends a range only as a lone panel letter ("14a,"), never as the start of a word ("14-fold" via the
+# dash rule, "14th") or a further dashed word; an uppercase letter never does ("14A" credits the first number alone, the
+# safe side: a false WARN beats a hidden 漏看). Known limit: "3d view" still reads as panel d of 3 (review round 3).
+_RANGE_END = r"(?![0-9])(?!(?-i:[A-Z]))(?!(?-i:[a-z])[A-Za-z])(?!\.[0-9])(?![-–][A-Za-z])"
 SEC_TOKEN = re.compile(r"(?:§\s*([0-9]+(?:\.[0-9]+)*)|\b(?:sec\.?|sections?)\s*([0-9]+(?:\.[0-9]+)*))"
                        r"(?:\s*[-–]\s*(?:§\s*)?([0-9]+(?:\.[0-9]+)*)" + _RANGE_END + ")?", re.I)
 FIG_TOKEN = re.compile(r"\b(fig|figure|table)s?\.?\s*(\d{1,2})(?![0-9])"
@@ -2104,6 +2107,15 @@ def selftest(keep):
     case("s11-hyphen-range-still-ok", _with([fig(n) for n in range(12, 15)], "Fig. 12-14."), "S11", "PASS")
     case("s11-panel-letter-range-ok", _with([fig(n) for n in range(12, 15)], "Figs. 12–14a"), "S11", "PASS")
     case("s11-decimal-tail-not-range", _with([fig(n) for n in range(12, 14)], "Fig. 12-13.5 mm"), "S11", "WARN", needle="'Fig. 13'")
+    case("s11-dashed-word-not-range", _with([fig(n) for n in range(12, 15)], "Fig. 12-14-fold gain"), "S11", "WARN", needle="'Fig. 13'")
+    case("s11-word-tail-not-range", _with([fig(n) for n in range(12, 15)], "Fig. 12-14th run"), "S11", "WARN", needle="'Fig. 13'")
+    case("s11-upper-panel-first-only", _with([fig(n) for n in range(12, 15)], "Figs. 12–14A"), "S11", "WARN", needle="'Fig. 13'")
+    case("s11-section-word-tail-not-range", _with([sec(n) for n in range(16, 23)], "§16–22-fold"), "S11", "WARN", needle="'§17'")
+    case("s11-subsection-word-tail-not-range", _with([sub(n) for n in range(1, 5)], "§3.1–§3.4th"), "S11", "WARN", needle="'§3.2'")
+    # known-true side: genuine ranges the tail lookaheads must keep (review round 4)
+    case("s11-range-then-word-ok", _with([fig(n) for n in range(12, 15)], "Figs. 12–14 and"), "S11", "PASS")
+    case("s11-range-panel-span-ok", _with([fig(n) for n in range(12, 15)], "Figs. 12-14a-c"), "S11", "PASS")
+    case("s11-subsection-range-period-ok", _with([sub(n) for n in range(1, 5)], "§3.1–§3.4."), "S11", "PASS")
     # co-upgrade round 1 (2026-09-03): Gb8 drift checklist, Gb9 figure kinds — positive controls on both sides
     case("s13-kind-undeclared", lambda s, d: s["coverage"]["drift_checklist"].pop("grafted-result"), "S13", "WARN")
     case("s13-found-unused", lambda s, d: s["coverage"]["drift_checklist"].update({"grafted-result": "found"}), "S13", "WARN")

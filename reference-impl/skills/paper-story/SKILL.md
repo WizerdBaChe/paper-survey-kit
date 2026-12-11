@@ -178,7 +178,10 @@ only deliverables go in the run folder); the `narrative-record.md` from
   the page image decides). (2) `source/structure.json` (`paper-distill/scripts/probe.py`)
   lists every section, subsection, figure and table; S11 warns for any unit no locator
   cites unless `coverage.skipped[]` names it with a why. A range locator covers every unit
-  inside it (`§16–§22`, `§3.1–§3.4`, `Figs. 2–4`); a text-route unit (`"page": null`, a
+  inside it (`§16–§22`, `§3.1–§3.4`, `Figs. 2–4`; a hyphen or en dash only, and a tail that runs on
+  — `Fig. 2-100`, `Fig. 12-13.5`, `14A`, `14th`, `14-fold` — credits only the first number, as does a reversed
+  `Table 2-1`; a lone lowercase panel letter (`Figs. 12–14a`) still ends the range, so write a range plainly or
+  cite each unit); a text-route unit (`"page": null`, a
   `line`) is covered only by its § number or heading — never stamp a page on it. (3) The probe's `anomalies[]`
   (duplicate section numbers, uncited figures, abstract numbers absent from the body) are
   INPUTS: each lands in a drift row, a storyline beat (⑤′ for a grafted second result) or

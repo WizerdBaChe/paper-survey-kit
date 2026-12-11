@@ -5,7 +5,7 @@ patch = fix.
 
 ## [1.2.1] - 2026-12-11
 
-Fixes only, so a patch. The shipped files move to origin commit `fb3d30f` (three files of `reference-impl/`
+Fixes only, so a patch. The shipped files move to origin commit `5803604` (three files of `reference-impl/`
 changed against v1.2.0, none added).
 
 ### Fixed
@@ -20,12 +20,14 @@ changed against v1.2.0, none added).
   states the range rule.
 - `paper-story`: a range tail is credited only when it is a range. An em dash, a reversed or mismatched-depth
   tail (`§4.2-1`), a tail past the cap (`Fig. 2-100`), a decimal (`Fig. 12-13.5 mm`) or a reversed number
-  (`Table 2-1`) now credits only the first number instead of a span; a panel letter may still end a range
-  (`Figs. 12–14a`). Seven more two-sided selftest cases (found by the pre-release review).
+  (`Table 2-1`), an upper-case letter (`14A`), a word (`14th`) or a dashed word (`14-fold`) now credits only the
+  first number instead of a span; a lone lower-case panel letter may still end a range (`Figs. 12–14a`). Fifteen
+  more two-sided selftest cases (found by three pre-release review rounds), including genuine ranges the tail
+  rule must keep (`Figs. 12–14 and`, `Figs. 12-14a-c`, `§3.1–§3.4.`). `SKILL.md` states the tail rule.
 - `verify/run_controls.py`: a K3/K4 failure caused by a missing chromium or Node.js prints
   `MISSING DEPENDENCY: <which>` instead of a bare `MISMATCH`; it still counts as not passed.
 - `docs/EVIDENCE.md`: six `render_story.py` line references re-pointed (relines from v1.2.0: 6 moved, 0 lost;
-  again after the range-tail fix: 6 moved, 0 lost).
+  again after each of the two range-tail fixes: 6 moved, 0 lost).
 
 ## [1.2.0] - 2026-12-10
 
