@@ -76,7 +76,12 @@ class RewriteIdsStaysInside(unittest.TestCase):
         home, outside = base / "home", base / "outside"
         touch(home / "P1" / "note.md", "OLDID here\n")
         touch(outside / "domain.md", "OLDID outside\n")
-        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(home / "domains"), str(outside)], capture_output=True)
+        # NTFS junctions exist only on Windows; elsewhere `cmd` itself is missing and subprocess raises
+        # before the returncode check (Ubuntu cold run of paper-survey-kit, 2026-12-11).
+        try:
+            r = subprocess.run(["cmd", "/c", "mklink", "/J", str(home / "domains"), str(outside)], capture_output=True)
+        except OSError as exc:
+            self.skipTest(f"junction fixture not creatable on this OS ({exc.__class__.__name__})")
         if r.returncode != 0:
             self.skipTest("junction fixture not creatable")
         n = library.rewrite_ids(home, {"OLDID": "NEWID"})

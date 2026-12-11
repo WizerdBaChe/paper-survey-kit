@@ -177,7 +177,9 @@ only deliverables go in the run folder); the `narrative-record.md` from
   each quote verbatim in `source/paper.txt` (FAIL when absent; thin text layer → WARN and
   the page image decides). (2) `source/structure.json` (`paper-distill/scripts/probe.py`)
   lists every section, subsection, figure and table; S11 warns for any unit no locator
-  cites unless `coverage.skipped[]` names it with a why. (3) The probe's `anomalies[]`
+  cites unless `coverage.skipped[]` names it with a why. A range locator covers every unit
+  inside it (`§16–§22`, `§3.1–§3.4`, `Figs. 2–4`); a text-route unit (`"page": null`, a
+  `line`) is covered only by its § number or heading — never stamp a page on it. (3) The probe's `anomalies[]`
   (duplicate section numbers, uncited figures, abstract numbers absent from the body) are
   INPUTS: each lands in a drift row, a storyline beat (⑤′ for a grafted second result) or
   `coverage.skipped`; S12 warns for each one left unclassified. (4) The drift tell list

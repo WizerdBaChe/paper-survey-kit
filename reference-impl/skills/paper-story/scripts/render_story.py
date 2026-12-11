@@ -931,8 +931,27 @@ def s9_relevance(story, G):
 
 
 # ---------------------------------------------------------------- source-anchored gates (ruling 2026-09-03: 看錯／漏看 = 亂掰)
-SEC_TOKEN = re.compile(r"§\s*([0-9]+(?:\.[0-9]+)*)|\b(?:sec\.?|section)\s*([0-9]+(?:\.[0-9]+)*)", re.I)
-FIG_TOKEN = re.compile(r"\b(fig|figure|table)s?\.?\s*(\d{1,2})", re.I)
+SEC_TOKEN = re.compile(r"(?:§\s*([0-9]+(?:\.[0-9]+)*)|\b(?:sec\.?|sections?)\s*([0-9]+(?:\.[0-9]+)*))"
+                       r"(?:\s*[-–—]\s*(?:§\s*)?([0-9]+(?:\.[0-9]+)*))?", re.I)
+FIG_TOKEN = re.compile(r"\b(fig|figure|table)s?\.?\s*(\d{1,2})(?:\s*[-–—]\s*(?:(?:fig|figure|table)s?\.?\s*)?(\d{1,2}))?", re.I)
+RANGE_CAP = 60   # a wider "range" is more likely a misparse (a year, a page) than a citation
+
+
+def sec_range(a, b):
+    """§a–§b → every section id between them, last component stepped (§16–§22, §3.1–§3.4). PAGE_TOKEN already expands
+    its own ranges; before 2026-12-10 sections and figures counted only the two ends. Depth or prefix mismatch: ends only."""
+    if not b:
+        return {a}
+    pa, pb = a.split("."), b.split(".")
+    if len(pa) == len(pb) and pa[:-1] == pb[:-1] and 0 <= int(pb[-1]) - int(pa[-1]) <= RANGE_CAP:
+        return {".".join(pa[:-1] + [str(k)]) for k in range(int(pa[-1]), int(pb[-1]) + 1)}
+    return {a, b}
+
+
+def num_range(a, b):
+    a = int(a)
+    b = int(b) if b else a
+    return set(range(a, b + 1)) if 0 <= b - a <= RANGE_CAP else {a, b}
 PAGE_TOKEN = re.compile(r"\bpp?\.\s*(\d+)(?:\s*[-–]\s*(\d+))?", re.I)
 
 
@@ -1038,15 +1057,21 @@ def s11_coverage(story, run_dir: Path, G):
     st = json.loads(sp.read_text(encoding="utf-8"))
     blob, pages = collect_locators(story)
     fb = qfold(blob)
-    secs = {(m.group(1) or m.group(2)) for m in SEC_TOKEN.finditer(blob)}
-    figs = {(("table" if m.group(1).lower().startswith("tab") else "fig"), int(m.group(2))) for m in FIG_TOKEN.finditer(blob)}
+    secs = set().union(*[sec_range(m.group(1) or m.group(2), m.group(3)) for m in SEC_TOKEN.finditer(blob)])
+    figs = {(("table" if m.group(1).lower().startswith("tab") else "fig"), n)
+            for m in FIG_TOKEN.finditer(blob) for n in num_range(m.group(2), m.group(3))}
     skipped = {qfold(x.get("unit", "")) for x in story.get("coverage", {}).get("skipped", [])}
     units = st.get("units", [])
     sec_units = [u for u in units if u.get("kind") in ("section", "subsection")]
+    # A text-route unit (paper-distill textsrc.py) has "page": None and a "line": it has no page span, so only its § number
+    # or its heading text can cover it. Never stamp a page on it: a fake p.1 lets any p.1 locator cover every section.
     spans = {}
     for i, u in enumerate(sec_units):
-        nxt = sec_units[i + 1]["page"] if i + 1 < len(sec_units) else u["page"]
-        spans[u["id"]] = (u["page"], max(u["page"], nxt))
+        pg = u.get("page")
+        if not isinstance(pg, int):
+            continue
+        nxt = next((v["page"] for v in sec_units[i + 1:] if isinstance(v.get("page"), int)), pg)
+        spans[u["id"]] = (pg, max(pg, nxt))
     missing = []
     for u in units:
         uid = u.get("id", "")
@@ -1058,7 +1083,7 @@ def s11_coverage(story, run_dir: Path, G):
                 continue
             if not num and u.get("text") and qfold(u["text"]) in fb:
                 continue
-            lo, hi = spans.get(uid, (u.get("page"), u.get("page")))
+            lo, hi = spans.get(uid, (None, None))
             if lo is not None and any(lo <= p <= hi for p in pages):
                 continue
             missing.append(uid)
@@ -2030,6 +2055,36 @@ def selftest(keep):
         (d / "source" / "structure.json").write_text(json.dumps(j), encoding="utf-8")
     case("s11-uncovered-unit", _uncovered, "S11", "WARN")
     case("s12-anomaly-unaddressed", _anomaly, "S12", "WARN")
+    # 2026-12-10 (field run on a web/plain-text source): paper-distill's text route writes units with "page": None and a
+    # "line"; S11 crashed on them, and stamping page 1 instead blinds S11 (any p.1 locator covers every section). Ranges
+    # (§16–§22, Figs. 2–4) counted only their two ends; PAGE_TOKEN already expanded its own ranges.
+
+    def _units(extra):
+        def m(s, d):
+            j = json.loads((d / "source" / "structure.json").read_text(encoding="utf-8")); j["units"] += extra
+            (d / "source" / "structure.json").write_text(json.dumps(j, ensure_ascii=False), encoding="utf-8")
+        return m
+
+    def _with(units, loc):
+        um = _units(units)
+
+        def m(s, d):
+            um(s, d); s["storyline"][0]["locator"] = s["storyline"][0].get("locator", "") + " " + loc
+        return m
+    txt = lambda sid, line: {"id": sid, "kind": "section", "page": None, "line": line, "text": f"{sid[1:]}. Text-source section"}
+    case("s11-text-source-cited", _with([txt("§7", 40)], "§7"), "S11", "PASS")
+    case("s11-text-source-uncited", _units([txt("§7", 40)]), "S11", "WARN", needle="'§7'")
+    sec = lambda n: {"id": f"§{n}", "kind": "section", "page": 40 + n, "text": f"{n}. Range section"}
+    case("s11-section-range", _with([sec(n) for n in range(16, 23)], "§16–§22"), "S11", "PASS")
+    case("s11-section-range-bare-end", _with([sec(n) for n in range(16, 23)], "§16-22"), "S11", "PASS")
+    case("s11-section-list-not-range", _with([sec(n) for n in range(16, 23)], "§16, §22"), "S11", "WARN", needle="'§17'")
+    sub = lambda n: {"id": f"§3.{n}", "kind": "subsection", "page": 70 + n, "text": f"3.{n} Range subsection"}
+    case("s11-subsection-range", _with([sub(n) for n in range(1, 5)], "§3.1–§3.4"), "S11", "PASS")
+    fig = lambda n: {"id": f"Fig. {n}", "kind": "figure", "page": 90 + n, "text": f"Fig. {n}"}   # 12–14: the sample already cites low numbers
+    case("s11-figure-range", _with([fig(n) for n in range(12, 15)], "Figs. 12–14"), "S11", "PASS")
+    case("s11-figure-list-not-range", _with([fig(n) for n in range(12, 15)], "Figs. 12, 14"), "S11", "WARN", needle="'Fig. 13'")
+    # HW3 field control (Stevenson2009, text route, no p.N anywhere): a p.1 locator must not cover a page-less section
+    case("s11-text-source-p1-no-mask", _with([txt("§7", 40)], "p.1"), "S11", "WARN", needle="'§7'")
     # co-upgrade round 1 (2026-09-03): Gb8 drift checklist, Gb9 figure kinds — positive controls on both sides
     case("s13-kind-undeclared", lambda s, d: s["coverage"]["drift_checklist"].pop("grafted-result"), "S13", "WARN")
     case("s13-found-unused", lambda s, d: s["coverage"]["drift_checklist"].update({"grafted-result": "found"}), "S13", "WARN")

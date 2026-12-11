@@ -62,7 +62,7 @@
 把下面這段貼給 Claude Code（或其他能讀檔、跑 Python 的 agent）：
 
 ```text
-請讀 https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.2.0 （固定在 tag v1.2.0，不要用 main）裡的 AGENTS.md，照它的步驟：
+請讀 https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.2.1 （固定在 tag v1.2.1，不要用 main）裡的 AGENTS.md，照它的步驟：
 1. 先跑 verify/run_controls.py，把結果和 verify/controls_run.txt 對照後告訴我；
 2. 列出 BUILD-SPEC §8 裡哪些路徑要對應到我的環境，等我確認；
 3. 確認後把兩個 skill 和它們需要的工具裝進我的 ~/.claude。
@@ -91,7 +91,13 @@ flowchart LR
   E -. 明確要求才做 .-> I[正式簡報 PPTX<br/>空白底 L1–L16]
 ```
 
-## 這版有什麼（v1.2.0）
+## 這版有什麼（v1.2.1）
+
+- **修正：在 Linux 上 paper-distill 的單元測試會報錯而不是略過**（外部在 Ubuntu 24.04 冷跑時找到）：需要 Windows `cmd` 的那個 junction 測試，在沒有 `cmd` 的系統上現在會略過。
+- **修正：說明頁的 S11 覆蓋檢查**遇到沒有頁碼的文字段（`"page": null`）會中斷；現在只用節號或標題判斷它有沒有被引用，不再補一個假的第 1 頁。`§16–§22`、`Figs. 2–4` 這類範圍寫法會展開成範圍內的每一節／每一張圖。
+- `verify/run_controls.py` 缺 chromium 或 Node.js 時，會印出 `MISSING DEPENDENCY: <缺什麼>`，不再和真正的缺陷一樣只印 `MISMATCH`（仍算沒通過）。
+
+v1.2.0：
 
 - **每篇論文宣告一種呈現形式（presentation profile）**：`story@7` 的 `presentation.profile`（`device`、`review`、`generic` 三種可用，`empirical-data` 與 `ml-pipeline` 是草稿）
   決定圖的順序、表格標籤、結果數字要附的條件與證據標籤；這篇沒有的欄位要寫進 `slots_missing[]` 並說明原因，不拿別張圖湊數。

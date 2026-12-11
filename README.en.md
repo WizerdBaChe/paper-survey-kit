@@ -46,7 +46,7 @@ This repo reads one paper two ways and keeps both in one run folder:
 Paste this to Claude Code (or any agent that can read files and run Python):
 
 ```text
-Read AGENTS.md in https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.2.0 (pinned to tag v1.2.0, not main) and follow it:
+Read AGENTS.md in https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.2.1 (pinned to tag v1.2.1, not main) and follow it:
 1. run verify/run_controls.py and compare the result with verify/controls_run.txt;
 2. list which paths in BUILD-SPEC §8 map to what in my environment and wait for my confirmation;
 3. then install the two skills and the tools they need into my ~/.claude.
@@ -71,7 +71,13 @@ flowchart LR
   E -. on explicit request .-> I[formal PPTX<br/>blank base L1–L16]
 ```
 
-## What's new (v1.2.0)
+## What's new (v1.2.1)
+
+- **Fix: on Linux, a paper-distill unit test errored instead of skipping** (found by an outside cold run on Ubuntu 24.04): the junction test that needs Windows `cmd` now skips where `cmd` does not exist.
+- **Fix: the explainer's S11 coverage check** crashed on a page-less text unit (`"page": null`); it now judges such a unit only by its section number or heading, never by a stamped page 1. Range locators such as `§16–§22` and `Figs. 2–4` expand to every section or figure inside them.
+- `verify/run_controls.py` prints `MISSING DEPENDENCY: <which>` when chromium or Node.js is absent, instead of the same `MISMATCH` a real defect prints (still counted as not passed).
+
+v1.2.0:
 
 - **A presentation profile per paper:** `story@7` carries `presentation.profile` (`device`, `review` and `generic` are live;
   `empirical-data` and `ml-pipeline` are drafts), which sets the tile order, the table labels and the conditions and evidence tags a Result number must carry; a slot

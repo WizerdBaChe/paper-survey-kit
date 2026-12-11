@@ -3,6 +3,24 @@
 All notable changes to this repository. Versions follow semantic versioning: minor = new capability,
 patch = fix.
 
+## [1.2.1] - 2026-12-11
+
+Fixes only, so a patch. The shipped files move to origin commit `6662243` (three files of `reference-impl/`
+changed against v1.2.0, none added).
+
+### Fixed
+
+- `paper-distill`: `scripts/test_library_naming.py` skips its junction fixture where `cmd` does not exist; on
+  Linux it raised `FileNotFoundError` before its own return-code check, so K5b reported an error instead of a
+  skip (outside cold run on Ubuntu 24.04, 2026-12-11).
+- `paper-story`: S11 (coverage) no longer stops on a text-route unit (`"page": null`, a `line`); such a unit is
+  covered only by its section number or heading, never by a stamped page 1 (which let any p.1 locator cover
+  every section). Section and figure ranges (`§16–§22`, `§3.1–§3.4`, `Figs. 2–4`) now expand like page ranges
+  already did. The selftest adds ten two-sided S11 cases. `SKILL.md` states the range rule.
+- `verify/run_controls.py`: a K3/K4 failure caused by a missing chromium or Node.js prints
+  `MISSING DEPENDENCY: <which>` instead of a bare `MISMATCH`; it still counts as not passed.
+- `docs/EVIDENCE.md`: six `render_story.py` line references re-pointed (relines from v1.2.0: 6 moved, 0 lost).
+
 ## [1.2.0] - 2026-12-10
 
 New capability: presentation profiles, survey pages and a walkthrough block; the shipped files move to the
