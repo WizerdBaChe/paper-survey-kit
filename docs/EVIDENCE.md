@@ -90,7 +90,10 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 - 不宣稱逐步說明區塊在真實網站裡跑過：`HOSTS.md` 是原作者環境的接口規範，這個 repo 只跑 `build.py selftest` 的範例與壞輸入；播放器檔案的上游比對（AssetVault）同樣是 UNDETERMINED。
 - L13 的五個範本封面自測控制在空白底上印 SKIP（沒有範本可比），所以「封面不留範本殘餘」在這個 repo 只有程式路徑被跑過，
   沒有被範本資料驗證過。
-- v1.2.0 的乾淨環境：`verify/fresh_clone_run.txt` 最前面五次從乾淨 clone（commit 65f7724）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok；
+- v1.2.1 的乾淨環境：`verify/fresh_clone_run.txt` 最前面四次從乾淨 clone（commit 084ee4c）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok、
+  拿掉 `node` 時 K3 明確失敗（9 of 10，`MISSING DEPENDENCY: Node.js on PATH`）；模擬沒有 `cmd` 的主機時 K5b 為 50 passed、1 skipped，10 of 10 ok，
+  同一模擬在 v1.2.0 是 K5b 1 failed（9 of 10）。這是在 Windows 上的模擬，不是 Linux 實跑；Linux 上的修正結果要等外部冷跑確認。
+- v1.2.0 的乾淨環境：`verify/fresh_clone_run.txt` 接下來五次從乾淨 clone（commit 65f7724）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok；
   把 `node` 從 PATH 拿掉時 K3 明確失敗（9 of 10，其餘九項 ok），失敗原因是 `build.py selftest` 自己印出的 `walkthrough: node is needed to check walkthrough data (the player model runs in node); install Node.js`（`common/walkthrough.py` 的原文）；
   擋掉 `jsonschema` 時 K1、K2、K3 失敗（7 of 10），擋掉 `playwright` 時 K2、K3、K4 失敗（7 of 10）。這三個必要依賴缺任何一個都是明確失敗，不是通過。擋依賴的工具是維護者本機的發版工具，不在這個 repo 裡。
 - v1.1.0 的乾淨環境不是全綠：同一檔的後半段記了五次從乾淨 clone、空 HOME 的跑法。擋掉 PowerPoint 後 10 of 10 ok；
