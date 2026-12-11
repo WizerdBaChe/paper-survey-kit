@@ -5,7 +5,7 @@ patch = fix.
 
 ## [1.2.1] - 2026-12-11
 
-Fixes only, so a patch. The shipped files move to origin commit `6662243` (three files of `reference-impl/`
+Fixes only, so a patch. The shipped files move to origin commit `fb3d30f` (three files of `reference-impl/`
 changed against v1.2.0, none added).
 
 ### Fixed
@@ -16,10 +16,16 @@ changed against v1.2.0, none added).
 - `paper-story`: S11 (coverage) no longer stops on a text-route unit (`"page": null`, a `line`); such a unit is
   covered only by its section number or heading, never by a stamped page 1 (which let any p.1 locator cover
   every section). Section and figure ranges (`§16–§22`, `§3.1–§3.4`, `Figs. 2–4`) now expand like page ranges
-  already did. The selftest adds ten two-sided S11 cases. `SKILL.md` states the range rule.
+  already did; `sections` (plural) is read like `sec.`. The selftest adds nine two-sided S11 cases. `SKILL.md`
+  states the range rule.
+- `paper-story`: a range tail is credited only when it is a range. An em dash, a reversed or mismatched-depth
+  tail (`§4.2-1`), a tail past the cap (`Fig. 2-100`), a decimal (`Fig. 12-13.5 mm`) or a reversed number
+  (`Table 2-1`) now credits only the first number instead of a span; a panel letter may still end a range
+  (`Figs. 12–14a`). Seven more two-sided selftest cases (found by the pre-release review).
 - `verify/run_controls.py`: a K3/K4 failure caused by a missing chromium or Node.js prints
   `MISSING DEPENDENCY: <which>` instead of a bare `MISMATCH`; it still counts as not passed.
-- `docs/EVIDENCE.md`: six `render_story.py` line references re-pointed (relines from v1.2.0: 6 moved, 0 lost).
+- `docs/EVIDENCE.md`: six `render_story.py` line references re-pointed (relines from v1.2.0: 6 moved, 0 lost;
+  again after the range-tail fix: 6 moved, 0 lost).
 
 ## [1.2.0] - 2026-12-10
 

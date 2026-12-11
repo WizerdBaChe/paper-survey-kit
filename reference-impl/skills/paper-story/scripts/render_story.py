@@ -931,27 +931,37 @@ def s9_relevance(story, G):
 
 
 # ---------------------------------------------------------------- source-anchored gates (ruling 2026-09-03: 看錯／漏看 = 亂掰)
+# A range end must look like one: a hyphen or en dash only (an em dash is prose: "Fig. 2 — 3D view"), and the end number
+# must stop there — no further digit ("Fig. 2-100") and no capital or decimal right after it ("3D", "§4.2-1.5"). A tail
+# that does not qualify is simply not a range; the first number still counts (pre-release review 2026-12-11).
+_RANGE_END = r"(?![0-9])(?!(?-i:[A-Z]))(?!\.[0-9])"   # case-sensitive inside re.I: "4a" (a panel) still ends a range
 SEC_TOKEN = re.compile(r"(?:§\s*([0-9]+(?:\.[0-9]+)*)|\b(?:sec\.?|sections?)\s*([0-9]+(?:\.[0-9]+)*))"
-                       r"(?:\s*[-–—]\s*(?:§\s*)?([0-9]+(?:\.[0-9]+)*))?", re.I)
-FIG_TOKEN = re.compile(r"\b(fig|figure|table)s?\.?\s*(\d{1,2})(?:\s*[-–—]\s*(?:(?:fig|figure|table)s?\.?\s*)?(\d{1,2}))?", re.I)
+                       r"(?:\s*[-–]\s*(?:§\s*)?([0-9]+(?:\.[0-9]+)*)" + _RANGE_END + ")?", re.I)
+FIG_TOKEN = re.compile(r"\b(fig|figure|table)s?\.?\s*(\d{1,2})(?![0-9])"
+                       r"(?:\s*[-–]\s*(?:(?:fig|figure|table)s?\.?\s*)?(\d{1,2})" + _RANGE_END + ")?", re.I)
 RANGE_CAP = 60   # a wider "range" is more likely a misparse (a year, a page) than a citation
 
 
 def sec_range(a, b):
     """§a–§b → every section id between them, last component stepped (§16–§22, §3.1–§3.4). PAGE_TOKEN already expands
-    its own ranges; before 2026-12-10 sections and figures counted only the two ends. Depth or prefix mismatch: ends only."""
+    its own ranges; before 2026-12-10 a section range counted its two ends and a figure range its first number only.
+    A tail that is not a forward range of the same depth and prefix (§4.2-1, §5-3) covers only the first id: crediting
+    its end would mark a unit cited that no locator names, which hides 漏看."""
     if not b:
         return {a}
     pa, pb = a.split("."), b.split(".")
     if len(pa) == len(pb) and pa[:-1] == pb[:-1] and 0 <= int(pb[-1]) - int(pa[-1]) <= RANGE_CAP:
         return {".".join(pa[:-1] + [str(k)]) for k in range(int(pa[-1]), int(pb[-1]) + 1)}
-    return {a, b}
+    return {a}
 
 
 def num_range(a, b):
+    """Figure/table range a–b; a reversed or over-wide tail (Table 2-1: chapter numbering) covers only a."""
     a = int(a)
     b = int(b) if b else a
-    return set(range(a, b + 1)) if 0 <= b - a <= RANGE_CAP else {a, b}
+    return set(range(a, b + 1)) if 0 <= b - a <= RANGE_CAP else {a}
+
+
 PAGE_TOKEN = re.compile(r"\bpp?\.\s*(\d+)(?:\s*[-–]\s*(\d+))?", re.I)
 
 
@@ -2083,8 +2093,17 @@ def selftest(keep):
     fig = lambda n: {"id": f"Fig. {n}", "kind": "figure", "page": 90 + n, "text": f"Fig. {n}"}   # 12–14: the sample already cites low numbers
     case("s11-figure-range", _with([fig(n) for n in range(12, 15)], "Figs. 12–14"), "S11", "PASS")
     case("s11-figure-list-not-range", _with([fig(n) for n in range(12, 15)], "Figs. 12, 14"), "S11", "WARN", needle="'Fig. 13'")
-    # HW3 field control (Stevenson2009, text route, no p.N anywhere): a p.1 locator must not cover a page-less section
+    # field control (text route, no p.N anywhere): a p.1 locator must not cover a page-less section
     case("s11-text-source-p1-no-mask", _with([txt("§7", 40)], "p.1"), "S11", "WARN", needle="'§7'")
+    # known-false side of the range parser (pre-release review 2026-12-11): each tail below is prose or chapter
+    # numbering, not a range; crediting its end marked a never-cited unit as covered.
+    case("s11-em-dash-not-range", _with([fig(n) for n in range(12, 14)], "Fig. 12 — 13D view"), "S11", "WARN", needle="'Fig. 13'")
+    case("s11-reversed-not-range", _with([fig(n) for n in range(12, 14)], "Fig. 13-12"), "S11", "WARN", needle="'Fig. 12'")
+    case("s11-long-tail-not-range", _with([fig(n) for n in range(12, 15)], "Fig. 12-140"), "S11", "WARN", needle="'Fig. 13'")
+    case("s11-depth-mismatch-not-range", _with([sec(n) for n in (16, 17)] + [sub(n) for n in (1,)], "§3.1-17"), "S11", "WARN", needle="'§17'")
+    case("s11-hyphen-range-still-ok", _with([fig(n) for n in range(12, 15)], "Fig. 12-14."), "S11", "PASS")
+    case("s11-panel-letter-range-ok", _with([fig(n) for n in range(12, 15)], "Figs. 12–14a"), "S11", "PASS")
+    case("s11-decimal-tail-not-range", _with([fig(n) for n in range(12, 14)], "Fig. 12-13.5 mm"), "S11", "WARN", needle="'Fig. 13'")
     # co-upgrade round 1 (2026-09-03): Gb8 drift checklist, Gb9 figure kinds — positive controls on both sides
     case("s13-kind-undeclared", lambda s, d: s["coverage"]["drift_checklist"].pop("grafted-result"), "S13", "WARN")
     case("s13-found-unused", lambda s, d: s["coverage"]["drift_checklist"].update({"grafted-result": "found"}), "S13", "WARN")

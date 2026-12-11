@@ -54,13 +54,13 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 | story.json 符合 schema | 程式強制（FAIL） | `reference-impl/skills/paper-story/scripts/render_story.py:215`（S1）；`verify_story.py:192`（V1） |
 | 每一步都有「為什麼」，且不是重複 what（paper-story SKILL.md） | 程式強制（FAIL） | `render_story.py:230`（S2）；`verify_story.py:211`（V2） |
 | 主軸、故事線、邏輯鏈、偏移每項附出處 | 程式強制（FAIL） | `render_story.py:255`（S3） |
-| 偏移的每列引句逐字出現在 `source/paper.txt` | 程式強制（FAIL） | `render_story.py:988`（S10）；`verify_story.py:312` 轉成 V11 |
-| 每個章節、圖、表都被引用或列入 skipped 並附理由 | 程式強制（FAIL） | `render_story.py:1052`（S11） |
-| 每個探針異常都被分類 | 程式強制 | `render_story.py:1102`（S12） |
-| 十種偏移徵兆逐一宣告 found / none | 程式強制 | `render_story.py:1170`（S13） |
+| 偏移的每列引句逐字出現在 `source/paper.txt` | 程式強制（FAIL） | `render_story.py:998`（S10）；`verify_story.py:312` 轉成 V11 |
+| 每個章節、圖、表都被引用或列入 skipped 並附理由 | 程式強制（FAIL） | `render_story.py:1062`（S11） |
+| 每個探針異常都被分類 | 程式強制 | `render_story.py:1112`（S12） |
+| 十種偏移徵兆逐一宣告 found / none | 程式強制 | `render_story.py:1180`（S13） |
 | key point 的每個角色都綁定到這篇的對應物 | 程式強制（FAIL） | `render_story.py:552`（S15） |
 | key point 不含數字與單位 | 程式強制（WARN） | `verify_story.py:263`（V5） |
-| 說明頁版面不溢出、頁面填滿度 | 程式強制 | `render_story.py:1682`（S7）、`render_story.py:1723`（S7b）；`reference-impl/tools/page-fill-gate/` |
+| 說明頁版面不溢出、頁面填滿度 | 程式強制 | `render_story.py:1692`（S7）、`render_story.py:1733`（S7b）；`reference-impl/tools/page-fill-gate/` |
 | cards.json 符合 schema，出處標籤只能是 author / verified / inferred / assumed | 程式強制（FAIL） | `reference-impl/skills/paper-distill/assets/cards.schema.json:122`；`paper-distill/scripts/verify_run.py:203`（V1） |
 | 判定詞只能是 provisional / leaning / hypothetical / withhold | 程式強制（schema enum） | `cards.schema.json:143` |
 | 審計引句逐字出現在文字層 | 程式強制（WARN，文字層可能不完整） | `verify_run.py:240`（V2） |
