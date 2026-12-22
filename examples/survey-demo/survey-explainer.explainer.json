@@ -1,0 +1,116 @@
+{
+ "schema": "explainer/1",
+ "meta": {
+  "title": "紙微流道的計時零件怎麼選（虛構示範）",
+  "subtitle": "3 篇論文 · Placeholder 2026、Mockridge 2023*、Fixture 2024*",
+  "date": "2026-12-22",
+  "audience": "audience",
+  "lang": "zh-TW",
+  "purpose": "看完之後能說出為什麼選這幾篇、怎麼分組，以及它們在同一組欄位上怎麼比。",
+  "source_note": "由 survey 紀錄與各篇論文深讀紀錄機械轉出，另含只據簡報整理的論文。"
+ },
+ "glossary": [],
+ "refs": [],
+ "sections": [
+  {
+   "id": "selection",
+   "heading": "選文標準與分組",
+   "summary": "為什麼是這幾篇、怎麼分組，每組共同的限制是什麼。",
+   "blocks": [
+    {
+     "type": "bullets",
+     "items": [
+      "解的是同一件事：讓一種試劑在紙上比另一種晚到",
+      "有報告計時在不同元件之間的變異",
+      "說得出計時零件替製程多加了什麼"
+     ]
+    },
+    {
+     "type": "table",
+     "caption": "分組（依 計時零件多加了什麼）",
+     "columns": [
+      "組",
+      "論文",
+      "共同限制"
+     ],
+     "rows": [
+      [
+       "不加東西：同一道印刷完成",
+       "Placeholder 2026",
+       "印好之後延遲就固定了"
+      ],
+      [
+       "另外加料或加零件",
+       "Mockridge 2023*、Fixture 2024*",
+       "每個元件都多一道製作步驟"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "comparison",
+   "heading": "比較總表",
+   "summary": "各篇在同一組欄位上並排；量不同的格子不並排數字。",
+   "blocks": [
+    {
+     "type": "table",
+     "caption": "比較總表",
+     "columns": [
+      "論文",
+      "多加了什麼",
+      "延遲（s）",
+      "延遲變異（%）"
+     ],
+     "rows": [
+      [
+       "Placeholder 2026",
+       "沒有",
+       "42–612",
+       "9.3–13.2"
+      ],
+      [
+       "Mockridge 2023*",
+       "一層乾燥的糖",
+       "60–900",
+       "約 25"
+      ],
+      [
+       "Fixture 2024*",
+       "每個閥三個零件",
+       "由使用者決定",
+       "不同量：開閥時間的變異"
+      ]
+     ]
+    },
+    {
+     "type": "para",
+     "text": "標「不同量」的格子量的是另一種量，不能和同欄其他數字直接比。"
+    },
+    {
+     "type": "para",
+     "text": "標 * 的 2 篇只根據別人的簡報整理，沒有讀全文也沒有深讀；格子裡的數字是簡報上的轉述，引用前要回原文確認。"
+    }
+   ]
+  },
+  {
+   "id": "papers",
+   "heading": "收錄的論文",
+   "summary": "依分組順序；深讀過的論文各有一頁式說明，只據簡報的論文沒有。",
+   "blocks": [
+    {
+     "type": "bullets",
+     "items": [
+      "Placeholder 2026：Wax Delay Bridges for Timed Reagent Release in Paper Microfluidics（Journal of Imaginary Microfluidics 1, 101-108 (fictional)）",
+      "Mockridge 2023*：Sugar barriers for delayed wicking（Imag. Anal. Methods (fictional)）",
+      "Fixture 2024*：Magnetic valves on paper（Imag. Lab Chip (fictional)）"
+     ]
+    },
+    {
+     "type": "para",
+     "text": "標 * 的 2 篇只根據別人的簡報整理，沒有讀全文也沒有深讀；格子裡的數字是簡報上的轉述，引用前要回原文確認。"
+    }
+   ]
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-paper-story gates — 2026-11-03T21:48:55+08:00
+paper-story gates — 2026-12-22T12:06:42+08:00
 S1  PASS — story.json valid (assets/story.schema.json)
 S4  PASS — one-page: 4 tiles (4 image files) present, five table cells filled, keypoint strip 61 CJK-eq (logic.keypoint verbatim)
 S4d SKIP — mode deep — argument-step tiles are a story-mode rule (deep mode unchanged)
@@ -22,4 +22,8 @@ S17 PASS — layers undeclared; if_asked 4 (clarify 1, challenge 2, extend 1); b
 S18 PASS — 4 methods, all named up front; 6 verdicts (達到（實測） 2, 部分達到 2, 僅模擬／計算 0, 沒有證明 2)
 S19 PASS — 4 figure pages, each with look / see / means (+ against on Results) and spoken deixis
 S20 PASS — 12 flow pages with asks / bridge (inside notes) / takeaway; no recited highlight; key point spoken at the close; story_arc 5 craft steps
+S21 SKIP — schema @6 < @7 — numbers with conditions and evidence tags apply from story@7
+S22 SKIP — schema @6 < @7
+S23 SKIP — schema @6 < @7 — presentation profiles apply from story@7
+S8  SKIP — AssetVault shell not reachable — drift not determinable
 RESULT: PASS

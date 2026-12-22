@@ -1,0 +1,33 @@
+{
+ "note": "Fictional. Two papers known only from slides: they are references [2] and [3] of the demo paper in examples/fictional-paper/, equally invented. slide_fields holds what the (invented) slides say, nothing more.",
+ "papers": [
+  {
+   "pid": "Fixture2024_magnetic-valves",
+   "title": "Magnetic valves on paper",
+   "first_author": "Fixture",
+   "authors_first3": ["B. Fixture"],
+   "year": 2024,
+   "venue": "Imag. Lab Chip (fictional)",
+   "slide_fields": {
+    "Structure": "A magnet lifts a paper flap that closes the channel",
+    "Method": "Valve opened by hand at the chosen time; 8 devices",
+    "Result": "Opening time varies below 5 %; three added parts per valve",
+    "Conclusion": "Precise timing, at the cost of assembly"
+   }
+  },
+  {
+   "pid": "Mockridge2023_sugar-barriers",
+   "title": "Sugar barriers for delayed wicking",
+   "first_author": "Mockridge",
+   "authors_first3": ["C. Mockridge"],
+   "year": 2023,
+   "venue": "Imag. Anal. Methods (fictional)",
+   "slide_fields": {
+    "Structure": "A dried sugar layer across the channel dissolves and lets the front pass",
+    "Method": "Sugar concentration sets the delay",
+    "Result": "Delay 60-900 s, variation about 25 %",
+    "Conclusion": "Cheap and tunable, but devices differ from each other"
+   }
+  }
+ ]
+}

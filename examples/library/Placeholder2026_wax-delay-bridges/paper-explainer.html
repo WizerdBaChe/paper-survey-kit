@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-TW" data-page-class="document-long" data-audience="audience">
+<html lang="zh-TW" data-page-class="document-long" data-audience="audience" data-look="article" data-rail="lean">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,13 +18,29 @@
   --mono:"IBM Plex Mono","Consolas","Courier New",monospace;
   --sans:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
   --serif:"Noto Serif TC","Noto Sans TC","Microsoft JhengHei",serif;
+  /* Alias tokens are NOT declared here: --display (title + chapter heading face), --ink-2 (secondary ink),
+     --line-strong (stronger rule), --chrome-bg (article-look nav/rail ground). Each rule reads var(--alias,var(--base)),
+     so an unset alias follows its base where the base is resolved. Declared here as var(--base), it froze the :root
+     value, and a host that set --paper lower than :root left the nav and rail on the old paper (review 2026-12-13). */
+  --measure:none;                                /* prose measure; only the article look (SH-22) reads it */
   /* Column widths (WC-P5-03): the layout reads --nav-w and --rail-w only. site.js writes the user's choice to
-     --nav-w-set / --rail-w-set; unset = these defaults. The rail exists from 1500 px up (see the media query). */
+     --nav-w-set / --rail-w-set; unset = these defaults. */
   --nav-w:var(--nav-w-set,310px);
   --rail-w:0px;
+  /* Rail switch (SH-22): a media query cannot read a custom property, so the rail's breakpoint is not a token.
+     Instead every rule that depends on "is the rail shown" reads these three values, and ONE block per look turns
+     them on (1500 px here, 1200 px in the article look below). site.js reads --rail-display, never a literal. */
+  --rail-w-on:var(--rail-w-set,clamp(220px,16vw,300px));
+  --rail-display:none;      /* #rail, its handle and its toggle */
+  --xflow-display:grid;     /* the in-flow chapter-links copy (SH-20): shown while the rail is not */
+  /* Ground layer (SH-26): off by default; a theme turns it on with --ground-display:block and picks an image from the
+     menu below (--ground-xuan, --ground-grid) or its own, with the size, opacity and blend that image wants. */
+  --ground-display:none; --ground-image:none; --ground-size:auto; --ground-opacity:1; --ground-blend:normal;
+  /* a ground theme sets --chrome-bg:transparent so the nav and rail show the ground (alias, see above) */
 }
+@media (min-width:1500px){:root{--rail-w:var(--rail-w-on);--rail-display:block;--xflow-display:none;}}
 html.nav-off{--nav-w:0px;}
-html.rail-off{--rail-w:0px;}
+html.rail-off{--rail-w:0px;--xflow-display:grid;}
 /* prose-doc-layer.css (loaded last) sizes #side and its main margin from --pdl-side-w, declared on :root; this rule is one
    step more specific, so the shared layer follows --nav-w without being edited */
 html:root{--pdl-side-w:var(--nav-w);}
@@ -47,15 +63,19 @@ main{margin-left:var(--nav-w);margin-right:calc(var(--rail-w) + var(--pin-w,0px)
    on screen instead of the whole document (long MathML chapters made every drag frame a full-page layout).
    `auto` remembers each chapter's last rendered height; 1500px is only the first estimate. */
 main section.ch{content-visibility:auto;contain-intrinsic-size:auto 1500px;}
-#rail{display:none;position:fixed;right:0;top:0;bottom:0;width:var(--rail-w);overflow:auto;z-index:40;
+#rail{display:var(--rail-display);position:fixed;right:0;top:0;bottom:0;width:var(--rail-w);overflow:auto;z-index:40;
       background:var(--plate);border-left:1px solid var(--line);padding:18px 16px 60px;font-family:var(--sans);font-size:14px;line-height:1.5;}
 #rail .rt{font-size:14px;color:var(--muted);}
 #rail .rs{font-weight:700;font-size:14px;margin:2px 0 8px;}
 #rail h3{font-size:14px;margin:14px 0 4px;padding-left:8px;border-left:3px solid var(--glass);}
-#rail .gl-row{grid-template-columns:auto 1fr;font-size:14px;}
+#rail .gl-row{grid-template-columns:fit-content(50%) 1fr;font-size:14px;} /* a long term may take at most half the rail, so its definition is never squeezed to a few characters */
+#rail .eqm{overflow-x:auto;overflow-y:hidden;margin:2px 0 12px;padding:4px 0;font-size:15px;}   /* SH-21 cited equation */
+#rail .eqm math{display:block;margin:0;}
+#rail .gl-k math{font-size:15px;}
+#rail .rnone{color:var(--muted);font-size:13px;}
+#rail .rs.rs-none{font-weight:400;color:var(--muted);}   /* 本節沒有代號: was an inline style on .rs; same look */
 #rail a.rf{font-size:14px;}   /* the link look is shared with the chapter links: see .xlinks ul.xl a below */
-@media (min-width:1500px){:root{--rail-w:var(--rail-w-set,clamp(220px,16vw,300px));} #rail{display:block;}
-  html.rail-off{--rail-w:0px;} html.rail-off #rail{visibility:hidden;padding-left:0;padding-right:0;border-left:none;overflow:hidden;}}
+html.rail-off #rail{visibility:hidden;padding-left:0;padding-right:0;border-left:none;overflow:hidden;}
 @media (min-width:921px){html.nav-off #side{visibility:hidden;padding-left:0;padding-right:0;border-right:none;overflow:hidden;}}
 @media (max-width:920px){#side{position:static;width:auto;border-right:none;border-bottom:1px solid var(--line);}
   main{margin-left:0;padding:20px 16px 80px;}}
@@ -75,16 +95,15 @@ main section.ch{content-visibility:auto;contain-intrinsic-size:auto 1500px;}
   .hdl-nav,.tgl-nav{display:block;}
   .hdl-nav{left:max(0px,calc(var(--nav-w) - 5px));}
   .tgl-nav{left:max(0px,calc(var(--nav-w) - 10px));}}
-@media (min-width:1500px){
-  .hdl-rail,.tgl-rail{display:block;}
-  .hdl-rail{right:max(0px,calc(var(--rail-w) - 5px));}
-  .tgl-rail{right:max(0px,calc(var(--rail-w) - 10px));}}
+.hdl-rail,.tgl-rail{display:var(--rail-display);}
+.hdl-rail{right:max(0px,calc(var(--rail-w) - 5px));}
+.tgl-rail{right:max(0px,calc(var(--rail-w) - 10px));}
 header.pagehead .eyebrow{font-family:var(--sans);font-size:14px;color:var(--muted);}
-header.pagehead .edition-banner{font-family:var(--sans);font-size:13px;color:var(--muted);margin:-10px 0 18px;}
-h1.title{font-family:var(--serif);font-size:clamp(26px,3.2vw,38px);font-weight:600;margin:0 0 18px;line-height:1.3;}
+header.pagehead .edition-banner{font-family:var(--sans);font-size:13px;color:var(--muted);margin-top:-10px;margin-bottom:18px;}
+h1.title{font-family:var(--display,var(--serif));font-size:clamp(26px,3.2vw,38px);font-weight:600;margin:0 0 18px;line-height:1.3;}
 .lead{font-size:17px;color:var(--ink);}
 section.ch{margin-top:56px;padding-top:14px;border-top:3px solid var(--glass);}
-section.ch > h2{font-family:var(--serif);font-size:clamp(22px,2.4vw,30px);font-weight:600;margin:0 0 4px;}
+section.ch > h2{font-family:var(--display,var(--serif));font-size:clamp(22px,2.4vw,30px);font-weight:600;margin:0 0 4px;}
 section.ch > .chsub{font-family:var(--sans);font-size:14px;color:var(--muted);margin-bottom:14px;}
 h3{font-family:var(--serif);font-size:19px;font-weight:600;margin:34px 0 8px;padding-left:10px;border-left:4px solid var(--glass);}
 h4{font-family:var(--serif);font-size:15px;font-weight:600;margin:20px 0 4px;color:var(--glass);}
@@ -152,6 +171,17 @@ a.xr{text-decoration-style:dotted;text-underline-offset:3px;}
   border-radius:2px;padding:1px 10px;line-height:1.5;cursor:pointer;text-decoration:none;}
 #refcard .cact a:hover,#refcard .cact button:hover,.pcard .cact a:hover,.pcard .cact button:hover{background:var(--glass-bg);}
 .pcard .cact .cx{margin-left:auto;}
+/* SH-27: tiers on a term — the pin hint line (T1), the pinned term card's definition and full list (T2 + T3) */
+#refcard .rmore{display:block;font:inherit;color:var(--glass);background:none;border:none;padding:0;margin-top:6px;cursor:pointer;
+  text-decoration:underline dotted;text-underline-offset:3px;}
+.pcard .rd{margin-top:2px;}
+.pcard .ro{color:var(--muted);margin-top:4px;}
+.rx{margin:6px 0 0;padding-left:1.2em;}
+.rx li{margin:2px 0;} .rxs{color:var(--muted);}
+.gl-r{color:var(--muted);margin-left:.5em;}
+.gl-more{font:inherit;font-size:13px;color:var(--glass);background:none;border:1px solid var(--glass);border-radius:2px;padding:0 8px;
+  margin-left:.5em;cursor:pointer;}
+.gl-row .rx{font-size:13px;}
 #pins{position:fixed;z-index:90;top:12px;right:calc(var(--rail-w,0px) + 14px);width:min(340px,38vw);max-height:calc(100vh - 56px);overflow:auto;
   display:flex;flex-direction:column;gap:8px;pointer-events:none;}
 #pins:empty{display:none;}
@@ -209,11 +239,17 @@ main .xlinks .xh{font-family:var(--sans);font-weight:700;padding-left:0;border-l
 .xlinks details.xmore > summary{cursor:pointer;color:var(--muted);padding:3px 0;width:max-content;}
 #rail .xlinks{margin-top:18px;padding-top:6px;border-top:1px solid var(--line);}
 /* in-flow: the two lists (.xg) side by side when there is room, never one entry split across columns */
-main .xlinks.x-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));column-gap:32px;
+main .xlinks.x-flow{display:var(--xflow-display);grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));column-gap:32px;
   margin-top:56px;padding-top:4px;border-top:1px solid var(--line);}
 main .xlinks.x-flow > .xg{min-width:0;}
 main .xlinks.x-flow + nav.pager{margin-top:24px;}
-@media (min-width:1500px){main .xlinks.x-flow{display:none;} html.rail-off main .xlinks.x-flow{display:grid;}}
+/* SH-23 merged list (site_links.xlinks_html(..., merged=True)): one list, a small direction tag above each title;
+   in flow it runs in two columns, an entry never split across them */
+.xlinks .xd{display:block;font-size:12px;line-height:1.4;color:var(--muted);}
+.xlinks .xd-both{color:var(--glass);}
+.xlinks .xt{display:block;}
+.xlinks .xg.merged ul.xl li{break-inside:avoid;}
+main .xlinks.x-flow .xg.merged ul.xl{columns:2 15em;column-gap:32px;}
 footer.buildinfo{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);font-family:var(--sans);font-size:14px;color:var(--muted);}
 footer.buildinfo p{margin:2px 0;}
 /* content update stamp (SH-16): p.upd = "最後更新 <time>：what"; site.js adds span.upd-new while the date is within
@@ -257,16 +293,124 @@ details.quiz .qa{padding-bottom:6px;}
   html.drawer{scroll-padding-top:52px;}
 }
 @media (prefers-reduced-motion:reduce){#side{transition:none !important;}}
+/* SH-24 reading tools (opt-in by markup; nothing here applies to a page without it): the reading-progress bar
+   [data-progress] and a glossary button [data-gloss] that opens #gloss like the G key */
+.sidetools{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:13px;color:var(--muted);}
+.progress{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-variant-numeric:tabular-nums;}
+.progress[hidden]{display:none;}
+.progress .bar{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden;max-width:9rem;}
+.progress .bar > span{display:block;height:100%;background:var(--glass);transform-origin:left;transform:scaleX(0);transition:transform .2s ease;}
+@media (prefers-reduced-motion:reduce){.progress .bar > span{transition:none;}}
+button.glossbtn{font:inherit;font-size:13px;color:var(--glass);background:none;border:1px solid var(--line-strong,var(--line));border-radius:3px;
+  padding:1px 8px;cursor:pointer;white-space:nowrap;}
+button.glossbtn:hover{border-color:var(--glass);background:var(--glass-bg);}
+#rail button.glossbtn{float:right;margin:0 0 6px 8px;}
+/* ---- SH-22 article look: <html data-look="article">. The selector-level half of a look; the values (palette, faces,
+   --measure, --pdl-* scale) come from the host's theme.css, loaded after this file and before prose-doc-layer.css.
+   Whitespace separates instead of bars, sans text, one centred measure that figures and tables share, a slim
+   pager, a table-of-contents rule in the nav, and the rail from 1200 px. A page without the attribute is untouched. */
+@media (min-width:1200px){[data-look="article"]{--rail-w:var(--rail-w-on);--rail-display:block;--xflow-display:none;}}
+[data-look="article"] body{font-family:var(--sans);}
+[data-look="article"] #side{background:var(--chrome-bg,var(--paper));padding:24px 18px 40px;}
+/* drawer covers text: the nav ground is painted over opaque paper (unset or transparent = paper, a colour = that colour).
+   Two longhands, not the shorthand: a --chrome-bg that is no colour (none, an image) voids only the gradient layer. */
+@media (max-width:920px){[data-look="article"] #side{background-color:var(--paper);
+  background-image:linear-gradient(var(--chrome-bg,transparent),var(--chrome-bg,transparent));}}
+[data-look="article"] #side h1{font-family:var(--display,var(--serif));margin-bottom:4px;}
+[data-look="article"] #side a:hover{color:var(--glass);}
+[data-look="article"] #side a[data-sec]{color:var(--muted);border-left:2px solid var(--line);padding:4px 0 4px 12px;}
+[data-look="article"] #side a.l3[data-sec]{padding-left:24px;}
+[data-look="article"] #side a[data-sec][data-state="read"]{color:var(--ink-2,var(--ink));}
+[data-look="article"] #side a[data-sec].cur{color:var(--ink);font-weight:700;border-left-color:var(--glass);}
+[data-look="article"] #side a[data-sec]:hover{color:var(--glass);}
+[data-look="article"] #rail{background:var(--chrome-bg,var(--paper));padding:24px 18px 60px;}
+[data-look="article"] h1.title{font-size:32px;font-weight:700;}
+[data-look="article"] section.ch{margin-top:72px;padding-top:20px;border-top:1px solid var(--line);}
+[data-look="article"] section.ch > h2{font-weight:700;line-height:1.35;}
+[data-look="article"] h3{font-family:var(--sans);font-weight:700;line-height:1.4;}
+[data-look="article"] h4{font-family:var(--sans);font-size:17px;font-weight:700;color:var(--ink);}
+/* One column: the section box itself takes the measure, so its rule line, prose, tables and figures share one left
+   edge at every width and rail state. A table wraps inside the measure and grows taller; one that still cannot fit
+   scrolls inside its .twrap. Nothing breaks out (a wider table or figure misaligned every page whose column was
+   wider than the measure, 2026-12-02). */
+[data-look="article"] main > header.pagehead > *,[data-look="article"] main section.ch,[data-look="article"] main > .xlinks,
+[data-look="article"] main > nav.pager,[data-look="article"] main > footer{max-width:var(--measure);margin-left:auto;margin-right:auto;}
+[data-look="article"] nav.pager{padding-top:12px;}
+[data-look="article"] nav.pager .pg{gap:0;border:none;border-radius:0;background:none;}
+[data-look="article"] nav.pager .pg:not(.empty){padding:4px 0;}
+/* ---- SH-25 lean rail: <html data-rail="lean">. The rail carries only what the nav does not: no section-title line
+   while the nav is shown, no "no tokens here" line, and the related-chapter list only at the page end. site.js adds
+   .no-tokens (page has no decorated token: the hint bar about them goes) and .rail-none (nothing for the rail at all:
+   no token, figure or numbered equation; the rail stays closed and main takes its width). Placed after the article
+   look so that its --xflow-display wins by order. A page without the attribute is untouched. */
+[data-rail="lean"]{--xflow-display:grid;}
+[data-rail="lean"] #rail .xlinks{display:none;}
+[data-rail="lean"]:not(.nav-off) #railhead .rs{display:none;}
+[data-rail="lean"] #rail .rs-none{display:none;}
+[data-rail="lean"].no-tokens #hint{display:none;}
+html[data-rail="lean"].rail-none{--rail-w:0px;--rail-display:none;}
+/* ---- SH-26 ground layer: a fixed layer under the page (html has no background, so body's colour is the canvas and
+   this layer paints above it). Menu values: --ground-xuan, three tiles of SVG fractal noise read as xuan paper (no
+   image file, no generated picture; values from the author's personal-site ground layer, source commit named in
+   item.json provenance), wants --ground-opacity:.3 and --ground-blend:multiply; --ground-grid, a manuscript-paper
+   square grid in --line, wants --ground-size:24px 24px. Off in print and forced colours. */
+:root{
+  --ground-xuan:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0117 .1758' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .38 0 0 0 0 .30 0 0 0 1.5 -.98'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.80078' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .31 0 0 0 0 .24 0 0 0 .8 -.36'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1024' height='1024'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.00390625' numOctaves='3' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .50 0 0 0 0 .40 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  --ground-grid:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+}
+body::before{content:"";display:var(--ground-display);position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:var(--ground-image);background-size:var(--ground-size);opacity:var(--ground-opacity);mix-blend-mode:var(--ground-blend);}
+@media print, (forced-colors:active){body::before{display:none;}}
 @media print{#navbar,#scrim{display:none !important;} details.quiz{break-inside:avoid;}
   details.quiz::details-content{content-visibility:visible;display:block;}}   /* answers print even without site.js */
 @media print{#side,#hint,#backpill,#gloss,#refcard,#rail,#pins,.hdl,.tgl{display:none !important;} main{margin:0;max-width:none;}
   section.ch{page-break-before:always;} main section.ch{content-visibility:visible;} .ref,.sym{border-bottom:none;} .twrap.scroll{max-height:none;overflow:visible;}}
 </style>
 <style>
+/* article-look: token VALUES only (:root / html:root custom properties, no other selector).
+   Token names are research-site-shell's (SH-22 look layer, SH-26 ground layer). With the shell, the selector-level
+   half comes from <html data-look="article">; without the shell, copy these values into your own :root.
+   Values: the author's article template (paper, plate, ink, ink-2, muted, line, line-strong, glass = accent,
+   gold/pass = ink-2 on a tinted ground, fail = amber warning, ask = blue question).
+   Faces: every text face is the free sans (Noto Sans TC, OFL; user ruling 2026-12-02: no serif, no kai display face).
+   --serif and --display alias --sans on purpose, so a host rule that names them still lands on the sans face. */
+:root{
+  --paper:#F3EEE2; --plate:#FAF7EF; --ink:#23211C; --ink-2:#47433A; --muted:#6B6355;
+  --line:#D5CBB6; --line-strong:#BFB39B;
+  --glass:#9B4332; --glass-bg:#EFE2D9;
+  --gold:#47433A; --gold-bg:#EAE3D3;
+  --pass:#47433A; --pass-bg:#EAE3D3;
+  --fail:#8A5A12; --fail-bg:#F4EAD6;
+  --ask:#3F5A78; --ask-bg:#E5EAF0;
+  --mono:"IBM Plex Mono","Noto Sans TC",Consolas,monospace;
+  --sans:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  --serif:var(--sans);
+  --display:var(--sans);
+  --measure:680px;
+  /* ground (SH-26): xuan paper, the default. The nav and rail show it too. */
+  --ground-display:block; --ground-image:var(--ground-xuan); --ground-opacity:.3; --ground-blend:multiply;
+  --chrome-bg:transparent;
+  /* alternative ground, manuscript-paper grid (accepted by the author 2026-12-10, lecture notes): replace the
+     --ground-image and --ground-opacity of the line above with these three.
+     --ground-image:var(--ground-grid); --ground-size:24px 24px; --ground-opacity:.55; */
+}
+html:root{--pdl-body:17px;--pdl-h2:24px;--pdl-h3:19px;}
+</style>
+<style>
 /* html-explainer carrier layer (not vendored) */
 .pagehead{margin-bottom:8px;}
 .pagehead .lead{margin:0 0 14px;color:var(--muted);}
 table caption{caption-side:top;text-align:left;font-family:var(--sans);font-size:var(--pdl-meta,14px);color:var(--muted);padding:8px 10px 4px;}
+/* CJK text may break after every character, so a long column squeezes a short one to one character per line; the first
+   body row carries the floor its column needs (_col_floors). On a phone the floor stops at 3em, so four columns still
+   fit; print drops it, because a sheet cannot scroll. */
+.twrap td.cw2{min-width:calc(2em + 22px);} .twrap td.cw3{min-width:calc(3em + 22px);}
+.twrap td.cw4{min-width:calc(4em + 22px);} .twrap td.cw5{min-width:calc(5em + 22px);}
+@media (max-width:600px){.twrap td.cw4,.twrap td.cw5{min-width:calc(3em + 22px);}}
+@media print{.twrap td[class]{min-width:0;}}
 ol.steps{list-style:none;counter-reset:st;padding:0;margin:14px 0;}
 ol.steps > li{counter-increment:st;display:grid;grid-template-columns:2.2em 1fr;gap:0 10px;padding:10px 0;margin:0;border-bottom:1px solid var(--line);}
 ol.steps > li:last-child{border-bottom:none;}
@@ -292,9 +436,25 @@ dl.gl dd{margin:2px 0 0;}
 ol.refs{padding-left:1.6em;margin:12px 0;}
 ol.refs li{scroll-margin-top:16px;}
 ol.refs .rl{font-weight:700;}
+ol.refs a{overflow-wrap:anywhere;}
+.guide{margin:14px 0 22px;padding:10px 14px 12px;border:1px solid var(--line);}
+.guide .gtag{font-family:var(--sans);font-weight:700;font-size:var(--pdl-meta,14px);color:var(--muted);margin-bottom:4px;}
+.guide ol{margin:0;padding-left:1.6em;}
+.guide li{margin:4px 0;}
+.guide li a{font-weight:700;}
+.guide li .gq{display:block;font-family:var(--sans);font-size:var(--pdl-meta,14px);color:var(--muted);}
+.ovgoal{margin:6px 0 14px;}
+.ovmap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:12px 0 16px;}
+.ovcard{background:var(--plate);border:1px solid var(--line);border-top:3px solid var(--glass);padding:10px 14px;min-width:0;}
+.ovcard .ovh{display:block;font-family:var(--sans);font-weight:700;margin-bottom:4px;}
+.ovcard ul{margin:4px 0 0;padding-left:18px;}
+.ovcard li{margin:3px 0;}
+.ovcard .ovq{font-family:var(--sans);font-size:var(--pdl-meta,14px);color:var(--muted);margin:0;}
 #rail .rx .rsum{color:var(--muted);margin:0 0 6px;}
 #rail .rx ul{margin:4px 0 8px;padding-left:18px;}
 #rail .rx li{margin:2px 0;}
+/* html-explainer article look (carrier layer): blocks the carrier puts straight into main share the measure */
+[data-look="article"] main > .box,[data-look="article"] main > .guide{max-width:var(--measure);margin-left:auto;margin-right:auto;}
 </style>
 <style>
 /* prose-doc-layer — restraint layer for long explanatory HTML documents (page class document-long/short).
@@ -367,12 +527,14 @@ li{margin:4px 0}
 #side ~ main{margin-left:var(--pdl-side-w)}
 @media (max-width:920px){#side{width:auto} #side ~ main{margin-left:0}}
 </style>
-<meta name="carrier-stamp" content="{&quot;body_sha256&quot;: &quot;9961f731cf671c24f97e56c7d8b5a22865da2f8371c4791ac88a9ff644da1b6c&quot;, &quot;built_at&quot;: &quot;2026-11-03T13:48:55Z&quot;, &quot;carrier&quot;: &quot;html-explainer&quot;, &quot;content_sha256&quot;: &quot;422eb224c6243676e33ae75ba15b9f768421edde7670473f1d880171eee4f43f&quot;, &quot;schema&quot;: &quot;explainer/1&quot;, &quot;version&quot;: 10}">
+<meta name="carrier-stamp" content="{&quot;body_sha256&quot;: &quot;313737135125898328a179551ae94cb446366cb0c9ced02017cf6bb8063145fc&quot;, &quot;built_at&quot;: &quot;2026-12-22T04:06:42Z&quot;, &quot;carrier&quot;: &quot;html-explainer&quot;, &quot;content_sha256&quot;: &quot;0b785acd8c519db1badebf6672e2df72ee40aafa0885aaa280756371002978dc&quot;, &quot;look&quot;: &quot;article/xuan&quot;, &quot;schema&quot;: &quot;explainer/1&quot;, &quot;version&quot;: 26}">
 </head>
 <body>
 <nav id="side" aria-label="章節導覽"><h1>Wax Delay Bridges for Timed Reagent Release in Paper Microfluidics</h1><div class="sub">Ada Placeholder, Ben Fixture, Cleo Mockridge · Journal of Imaginary Microfluidics 1, 101-108 (fictional)</div>
+<div class="sidetools"><div class="progress" data-progress hidden><span class="bar"><span data-progress-fill></span></span><span data-progress-text>已讀 0%</span></div><button class="glossbtn" type="button" data-gloss>詞彙表 G</button></div>
 <a class="l1" href="#keypoint" data-sec>Keypoint：這篇教我的邏輯</a>
 <a class="l1" href="#brief" data-sec>一眼看懂：問題、方法與成果</a>
+<a class="l1" href="#people" data-sec>人物與關聯：誰做的、和哪些論文有關</a>
 <a class="l1" href="#axis" data-sec>主軸：為什麼是這個切入點與方法</a>
 <a class="l1" href="#storyline" data-sec>故事線：作者怎麼講這個研究</a>
 <a class="l1" href="#figures" data-sec>逐圖判讀</a>
@@ -380,23 +542,25 @@ li{margin:4px 0}
 <a class="l1" href="#audit" data-sec>深讀審計：哪些可信、哪些要打折</a>
 <a class="l1" href="#logic" data-sec>邏輯鏈：每一步為什麼成立</a>
 <a class="l1" href="#next" data-sec>延伸與找資料</a>
+<a class="l1" href="#x_overview" data-sec>全貌：帶回去用</a>
 <div class="grp">附錄</div>
 <a class="l1" href="#x_glossary" data-sec>詞彙</a>
 <a class="l1" href="#x_refs" data-sec>出處</a>
 </nav>
-<main data-sections="keypoint,brief,axis,storyline,figures,script,audit,logic,next">
+<main data-sections="keypoint,brief,people,axis,storyline,figures,script,audit,logic,next">
 <header class="pagehead">
 <div class="eyebrow">2026-11-03</div>
 <h1 class="title">Wax Delay Bridges for Timed Reagent Release in Paper Microfluidics</h1>
 <p class="lead">Ada Placeholder, Ben Fixture, Cleo Mockridge · Journal of Imaginary Microfluidics 1, 101-108 (fictional)</p>
 </header>
 <div class="box def"><span class="tag">閱讀目的</span>看完之後能說出這篇的設計邏輯、每張圖在說什麼、哪些數字可信、哪些要打折。</div>
+<div class="guide" role="navigation" aria-label="本頁導覽"><div class="gtag">先看路線：這份分成幾段、每段在回答什麼</div><ol><li><a href="#keypoint">Keypoint：這篇教我的邏輯</a><span class="gq">先看抽象出來的設計邏輯，再看它在這篇裡指的是什麼。</span></li><li><a href="#brief">一眼看懂：問題、方法與成果</a><span class="gq">問題、全部方法、每個目標有沒有做到。</span></li><li><a href="#people">人物與關聯：誰做的、和哪些論文有關</a><span class="gq">庫內無資料；只列論文首頁的作者。</span></li><li><a href="#axis">主軸：為什麼是這個切入點與方法</a><span class="gq">切入點、核心主張、方法、評估與呈現，各附原因。</span></li><li><a href="#storyline">故事線：作者怎麼講這個研究</a><span class="gq">依作者的敘事順序，每一段都附為什麼。</span></li><li><a href="#figures">逐圖判讀</a><span class="gq">每張圖先看座標與圖例，再看結果，最後才讀意義。</span></li><li><a href="#script">口述稿</a><span class="gq">報告時要說的話：開場、分段、每頁怎麼講、被問到怎麼答、結尾。</span></li><li><a href="#audit">深讀審計：哪些可信、哪些要打折</a><span class="gq">每個主張的判定，以及論文敘事偏離證據的地方。</span></li><li><a href="#logic">邏輯鏈：每一步為什麼成立</a><span class="gq">Keypoint 拆成步驟，每步附依據、限制與出處。</span></li><li><a href="#next">延伸與找資料</a><span class="gq">論文自己說的下一步、值得試的延伸、怎麼找相關文獻。</span></li></ol></div>
 <section class="ch" id="keypoint" data-kind="content">
 <h2>Keypoint：這篇教我的邏輯</h2>
 <div class="chsub">先看抽象出來的設計邏輯，再看它在這篇裡指的是什麼。</div>
 <div class="box def" data-kind="key"><span class="tag">Keypoint</span>把要控制的時序量掛在既有製程步驟已決定的幾何尺寸上；先寫下它該服從的<span class="sym" tabindex="0" data-key="標度律">標度律</span>，再只掃這一個尺寸去對照；最後用一個實際任務驗收用途。</div>
 <p>作者面對的是一個很具體的問題：多步驟檢測要試劑依序到達，紙裝置卻讓試劑一起到達；手上的計時元件，<span class="sym" tabindex="0" data-key="糖障壁">糖障壁</span>變異大、閥要加零件。他們先退一步，把『時序量』（<span class="sym" tabindex="0" data-key="延遲">延遲</span>）掛在一個本來就由既有製程決定的尺寸上——蠟印刷已經在定義通道，所以多印一段只<span class="sym" tabindex="0" data-key="部分熔融">部分熔融</span>的<span class="sym" tabindex="0" data-key="蠟橋">蠟橋</span>，橋長 L 就成了延遲的旋鈕；這樣做之所以合理，是因為不必再加材料或組裝。接著他們在量測之前先寫下標度律：把橋當成低<span class="sym" tabindex="0" data-key="滲透率">滲透率</span>的多孔區段，<span class="sym" tabindex="0" data-key="Washburn">Washburn</span> 型關係預測 t = k·L²，預測先寫下，數據才有機會推翻它。然後只掃橋長這一個尺寸（1–5 mm，每個長度 5 個元件），把平均延遲與虛線對照。最後用一個實際任務驗收用途：把試劑 B 放在 3 mm 橋之後，兩步驟顏色檢測的訊號是<span class="sym" tabindex="0" data-key="同時給藥">同時給藥</span>的 1.8 倍。我從這裡帶走的是這個建構順序；也帶走一個提醒：這條邏輯的每一步都只在一組條件（23 °C、45 % RH）下被量過，Abstract 的 15 分鐘與對濕度穩健，是第三步之外的延伸，不是被量到的結果。</p>
-<div class="twrap"><table><caption>Keypoint 的每個角色在這篇指什麼</caption><thead><tr><th scope="col">角色</th><th scope="col">在這篇</th><th scope="col">出處</th></tr></thead><tbody><tr><td>要控制的時序量</td><td>試劑抵達檢測區的延遲時間（delay time，量到 42–612 s）</td><td>Fig. 2, p.2 §3.1</td></tr><tr><td>既有製程步驟已決定的幾何尺寸</td><td>蠟印刷本來就定義通道，橋長 L（1–5 mm）是同一個印刷步驟多印的一段尺寸</td><td>p.1 §1, §2.1</td></tr><tr><td>它該服從的標度律</td><td>Washburn 型 t = k·L²（k = 24.6 s/mm²），橋視為低滲透率多孔區段</td><td>p.2 §2.3</td></tr><tr><td>只掃這一個尺寸</td><td>橋長 L = 1、2、3、4、5 mm 五個值，每個長度 5 個元件，其他條件固定在 23 °C、45 % RH</td><td>p.1 §2.1, §2.2</td></tr><tr><td>一個實際任務</td><td>兩步驟顏色檢測：試劑 B 放在 3 mm 橋之後，對照同時給藥（n = 3）</td><td>Fig. 4, p.3 §3.3</td></tr></tbody></table></div>
+<div class="twrap"><table><caption>Keypoint 的每個角色在這篇指什麼</caption><thead><tr><th scope="col">角色</th><th scope="col">在這篇</th><th scope="col">出處</th></tr></thead><tbody><tr><td class="cw5">要控制的時序量</td><td class="cw5">試劑抵達檢測區的延遲時間（delay time，量到 42–612 s）</td><td class="cw2">Fig. 2, p.2 §3.1</td></tr><tr><td>既有製程步驟已決定的幾何尺寸</td><td>蠟印刷本來就定義通道，橋長 L（1–5 mm）是同一個印刷步驟多印的一段尺寸</td><td>p.1 §1, §2.1</td></tr><tr><td>它該服從的標度律</td><td>Washburn 型 t = k·L²（k = 24.6 s/mm²），橋視為低滲透率多孔區段</td><td>p.2 §2.3</td></tr><tr><td>只掃這一個尺寸</td><td>橋長 L = 1、2、3、4、5 mm 五個值，每個長度 5 個元件，其他條件固定在 23 °C、45 % RH</td><td>p.1 §2.1, §2.2</td></tr><tr><td>一個實際任務</td><td>兩步驟顏色檢測：試劑 B 放在 3 mm 橋之後，對照同時給藥（n = 3）</td><td>Fig. 4, p.3 §3.3</td></tr></tbody></table></div>
 <ul><li>為什麼讀：我的專案（一個跑多步驟紙基檢測的實驗室）要讓試劑依序到達；這篇（紙基微流體上的蠟印刷延遲橋）示範把等待時間做成一個印出來的長度，而且證據寫得夠透明，可以一句一句拆開審。</li><li>對我有什麼幫助：給我一個零額外材料的計時元件候選與第一輪試驗的設計數字（通道 2 mm、橋 1–5 mm、k = 24.6 s/mm²）；同時示範一篇論文怎麼把外推與借來的數字放進 Abstract——讀的時候要把『量到的』和『說的』分開。</li><li>帶著的問題：印刷長度能不能可靠地排序試劑，在什麼條件下？</li></ul>
 </section>
 <section class="ch" id="brief" data-kind="content">
@@ -405,14 +569,20 @@ li{margin:4px 0}
 <p><b>問題</b>：多步驟紙基檢測需要試劑依序到達，紙裝置卻讓所有試劑同時 <span class="sym" tabindex="0" data-key="wick">wick</span>，步驟重疊、訊號下降；現有的計時元件各有代價（糖障壁變異大、機械／磁閥要加零件與組裝）。</p>
 <p><b>做法</b>：在蠟通道上多印一段部分熔融的蠟橋，以橋長決定延遲，用 Washburn 型 t = k·L² 解釋，並以兩步驟顏色檢測驗收用途。</p>
 <p><b>和別人的不同</b>：對糖障壁：不加糖層；對機械／磁閥：不加零件與組裝——延遲由已有的蠟印刷步驟決定 [author]；但兩個對手的數字都借自文獻，本文沒有並排量測。</p>
-<div class="twrap"><table><caption>論文一頁：五個欄位</caption><thead><tr><th scope="col">欄位</th><th scope="col">內容</th></tr></thead><tbody><tr><td>結構</td><td>2 mm 寬紙基通道上，入口與檢測區之間印一段部分熔融的蠟橋</td></tr><tr><td>特色</td><td>橋長 L 決定延遲；不加材料、無活動零件</td></tr><tr><td>方法</td><td>L = 1–5 mm，120 °C 60 s；每長度 5 個元件；23 °C、45 % RH；擬合 t = k·L²</td></tr><tr><td>結果</td><td>延遲 42–612 s；k = 24.6 s/mm²；CV 9.3–13.2 %；兩步驟訊號 0.38 對 0.21 a.u.（n = 3）</td></tr><tr><td>結論</td><td>作者：蠟橋是排序試劑的實用方法。深讀判定：延遲與 CV 在單一條件下暫可採信；15 分鐘、濕度穩健、勝過糖障壁均未顯示</td></tr></tbody></table></div>
-<div class="twrap"><table><caption>用到的所有方法：每個方法回答一個問題</caption><thead><tr><th scope="col">方法</th><th scope="col">種類</th><th scope="col">回答的問題</th><th scope="col">出處</th></tr></thead><tbody><tr><td>蠟橋印刷與加熱</td><td>製作</td><td>延遲怎麼被做出來：不加材料，只多印一段橋並以較低溫加熱到部分熔融？</td><td>p.1 §2.1, Fig. 1</td></tr><tr><td>延遲量測</td><td>量測</td><td>前緣被橋多擋了多久，各長度的散佈有多大？</td><td>p.1 §2.2, Fig. 2–3</td></tr><tr><td>Washburn 型 L² 擬合</td><td>設計／模型</td><td>延遲是不是隨橋長平方成長，k 是多少？</td><td>p.2 §2.3, Fig. 2</td></tr><tr><td>兩步驟顏色檢測</td><td>量測</td><td>這個延遲有沒有改善一個真實的兩步驟檢測？</td><td>p.2 §2.4, Fig. 4</td></tr></tbody></table></div>
-<div class="twrap"><table><caption>有沒有做到？怎麼判讀？</caption><thead><tr><th scope="col">目標</th><th scope="col">怎麼判</th><th scope="col">結果</th><th scope="col">判定</th><th scope="col">出處</th></tr></thead><tbody><tr><td>橋長決定可重現的延遲</td><td>Fig. 2 延遲 ± SD 與 t = k·L² 擬合；Fig. 3 CV 對 15 % 線</td><td>42–612 s；k = 24.6 s/mm²；R² = 0.97；CV 9.3–13.2 %（23 °C、45 % RH，n = 5）</td><td>達到（實測）</td><td>Fig. 2–3, p.2–3 §3.1–3.2</td></tr><tr><td>機制：橋是低滲透率多孔區段</td><td>擬合優度；沒有獨立量測滲透率或替代模型</td><td>與 L² 一致，但短橋的點在線上方，端點算的局部冪次約 1.66</td><td>部分達到</td><td>Fig. 2, p.4 §4</td></tr><tr><td>比糖障壁更可重現</td><td>Fig. 3 本文 CV 對引用的灰條（文獻 [3] 約 25 %）</td><td>9–13 % 對約 25 %，跨研究、n = 5 的 CV 區間與 25 % 重疊</td><td>部分達到</td><td>Fig. 3, p.3 Table 1; p.4 §4</td></tr><tr><td>最長 15 分鐘的延遲</td><td>沒有量測；Abstract 的敘述</td><td>最大實測 612 s（約 10.2 分鐘）</td><td>沒有證明</td><td>p.1 Abstract; p.2 §3.1</td></tr><tr><td>對環境濕度穩健</td><td>沒有多濕度量測；Discussion 預期 k 會漂移</td><td>只有 45 % RH</td><td>沒有證明</td><td>p.1 §2.2; p.4 §4</td></tr><tr><td>改善兩步驟檢測的訊號</td><td>Fig. 4 同時給藥對 3 mm 橋，平均 ± SD</td><td>0.38 對 0.21 a.u.（1.8 倍，每組 3 個元件）</td><td>達到（實測）</td><td>Fig. 4, p.3 §3.3</td></tr></tbody></table></div>
+<div class="twrap"><table><caption>論文一頁：五個欄位</caption><thead><tr><th scope="col">欄位</th><th scope="col">內容</th></tr></thead><tbody><tr><td class="cw2">結構</td><td class="cw5">2 mm 寬紙基通道上，入口與檢測區之間印一段部分熔融的蠟橋</td></tr><tr><td>特色</td><td>橋長 L 決定延遲；不加材料、無活動零件</td></tr><tr><td>方法</td><td>L = 1–5 mm，120 °C 60 s；每長度 5 個元件；23 °C、45 % RH；擬合 t = k·L²</td></tr><tr><td>結果</td><td>延遲 42–612 s；k = 24.6 s/mm²；CV 9.3–13.2 %；兩步驟訊號 0.38 對 0.21 a.u.（n = 3）</td></tr><tr><td>結論</td><td>作者：蠟橋是排序試劑的實用方法。深讀判定：延遲與 CV 在單一條件下暫可採信；15 分鐘、濕度穩健、勝過糖障壁均未顯示</td></tr></tbody></table></div>
+<div class="twrap"><table><caption>用到的所有方法：每個方法回答一個問題</caption><thead><tr><th scope="col">方法</th><th scope="col">種類</th><th scope="col">回答的問題</th><th scope="col">出處</th></tr></thead><tbody><tr><td class="cw5">蠟橋印刷與加熱</td><td class="cw5">製作</td><td class="cw5">延遲怎麼被做出來：不加材料，只多印一段橋並以較低溫加熱到部分熔融？</td><td class="cw2">p.1 §2.1, Fig. 1</td></tr><tr><td>延遲量測</td><td>量測</td><td>前緣被橋多擋了多久，各長度的散佈有多大？</td><td>p.1 §2.2, Fig. 2–3</td></tr><tr><td>Washburn 型 L² 擬合</td><td>設計／模型</td><td>延遲是不是隨橋長平方成長，k 是多少？</td><td>p.2 §2.3, Fig. 2</td></tr><tr><td>兩步驟顏色檢測</td><td>量測</td><td>這個延遲有沒有改善一個真實的兩步驟檢測？</td><td>p.2 §2.4, Fig. 4</td></tr></tbody></table></div>
+<div class="twrap"><table><caption>有沒有做到？怎麼判讀？</caption><thead><tr><th scope="col">目標</th><th scope="col">怎麼判</th><th scope="col">結果</th><th scope="col">判定</th><th scope="col">出處</th></tr></thead><tbody><tr><td class="cw5">橋長決定可重現的延遲</td><td class="cw5">Fig. 2 延遲 ± SD 與 t = k·L² 擬合；Fig. 3 CV 對 15 % 線</td><td class="cw5">42–612 s；k = 24.6 s/mm²；R² = 0.97；CV 9.3–13.2 %（23 °C、45 % RH，n = 5）</td><td class="cw5">達到（實測）</td><td class="cw2">Fig. 2–3, p.2–3 §3.1–3.2</td></tr><tr><td>機制：橋是低滲透率多孔區段</td><td>擬合優度；沒有獨立量測滲透率或替代模型</td><td>與 L² 一致，但短橋的點在線上方，端點算的局部冪次約 1.66</td><td>部分達到</td><td>Fig. 2, p.4 §4</td></tr><tr><td>比糖障壁更可重現</td><td>Fig. 3 本文 CV 對引用的灰條（文獻 [3] 約 25 %）</td><td>9–13 % 對約 25 %，跨研究、n = 5 的 CV 區間與 25 % 重疊</td><td>部分達到</td><td>Fig. 3, p.3 Table 1; p.4 §4</td></tr><tr><td>最長 15 分鐘的延遲</td><td>沒有量測；Abstract 的敘述</td><td>最大實測 612 s（約 10.2 分鐘）</td><td>沒有證明</td><td>p.1 Abstract; p.2 §3.1</td></tr><tr><td>對環境濕度穩健</td><td>沒有多濕度量測；Discussion 預期 k 會漂移</td><td>只有 45 % RH</td><td>沒有證明</td><td>p.1 §2.2; p.4 §4</td></tr><tr><td>改善兩步驟檢測的訊號</td><td>Fig. 4 同時給藥對 3 mm 橋，平均 ± SD</td><td>0.38 對 0.21 a.u.（1.8 倍，每組 3 個元件）</td><td>達到（實測）</td><td>Fig. 4, p.3 §3.3</td></tr></tbody></table></div>
+</section>
+<section class="ch" id="people" data-kind="content">
+<h2>人物與關聯：誰做的、和哪些論文有關</h2>
+<div class="chsub">庫內無資料；只列論文首頁的作者。</div>
+<div class="box src" data-kind="note"><span class="tag">庫內無資料</span>這篇的紀錄沒有 DOI，關係庫無法對上。</div>
+<p><b>作者（論文首頁）</b>：Ada Placeholder、Ben Fixture、Cleo Mockridge</p>
 </section>
 <section class="ch" id="axis" data-kind="content">
 <h2>主軸：為什麼是這個切入點與方法</h2>
 <div class="chsub">切入點、核心主張、方法、評估與呈現，各附原因。</div>
-<div class="twrap"><table><caption>主軸：每一步做了什麼、為什麼這樣做</caption><thead><tr><th scope="col">項目</th><th scope="col">做了什麼</th><th scope="col">為什麼</th><th scope="col">出處</th></tr></thead><tbody><tr><td>切入點</td><td>把已經用來定義通道的蠟印刷步驟，同時拿來定義時間：在通道上多印一段只部分熔融的蠟橋。</td><td>[inferred] 既有計時元件各有代價——糖障壁變異大 [3]、機械／磁閥要加零件與組裝 [2]；而蠟印刷與加熱本來就在流程裡，把時間掛在它身上不增加材料或組裝，也保住紙裝置便宜無泵的本意；三條參考文獻都是作者群自己的前作，所以他們手上正好有這三類計時元件的比較基礎。</td><td>p.1 §1</td></tr><tr><td>核心主張</td><td>部分熔融的蠟橋把計時變成印刷長度：延遲 42–612 s、約隨橋長平方成長、變異低於 15 %、不加材料，並使兩步驟檢測訊號提升 1.8 倍。</td><td>[inferred] 若成立，多步驟紙基檢測的試劑排序就變成設計階段選一個長度，不必加零件或換材料；受益的是想把多步驟檢測做到現場、又不想加組裝的人。</td><td>p.4 §5</td></tr><tr><td>方法選擇</td><td>Washburn 型模型：把橋當作低滲透率多孔區段，預測 t = k·L²；掃五個橋長、每個長度五個元件並擬合；用 3 mm 橋做兩步驟檢測。</td><td>[author] 模型讓延遲成為『印刷尺寸而非材料性質』（§1）；[inferred] 橋長是唯一的旋鈕，而 L² 是一個可以被數據推翻的預測，所以先用最簡單的單參數模型，量測只需要一台相機與一種染色液。</td><td>p.1–2 §1, §2.1, §2.3</td></tr><tr><td>評估計畫</td><td>延遲隨橋長單調且按平方成長、重複性夠好、延遲確實改善兩步驟檢測。</td><td>[inferred] 三件事對應三種疑慮：能不能控制（延遲對長度）、能不能重複（CV）、有沒有用（兩步驟檢測）；而且三件事都能只用相機與染色液完成。</td><td>p.1–2 §2.2, §2.4</td></tr><tr><td>呈現方式</td><td>裝置 → 延遲與模型 → 重複性 → 應用。</td><td>[inferred] 每個結果一張圖、每張圖一個問題，圖序就是論證序；Fig. 3 把文獻值畫成同一軸上的灰條，讓『比舊方法好』一眼可見，也把借來的數字與自己量的放在同等地位。</td><td>Fig. 1–4, p.1–3</td></tr></tbody></table></div>
+<div class="twrap"><table><caption>主軸：每一步做了什麼、為什麼這樣做</caption><thead><tr><th scope="col">項目</th><th scope="col">做了什麼</th><th scope="col">為什麼</th><th scope="col">出處</th></tr></thead><tbody><tr><td class="cw4">切入點</td><td class="cw5">把已經用來定義通道的蠟印刷步驟，同時拿來定義時間：在通道上多印一段只部分熔融的蠟橋。</td><td class="cw5">[inferred] 既有計時元件各有代價——糖障壁變異大 [3]、機械／磁閥要加零件與組裝 [2]；而蠟印刷與加熱本來就在流程裡，把時間掛在它身上不增加材料或組裝，也保住紙裝置便宜無泵的本意；三條參考文獻都是作者群自己的前作，所以他們手上正好有這三類計時元件的比較基礎。</td><td class="cw2">p.1 §1</td></tr><tr><td>核心主張</td><td>部分熔融的蠟橋把計時變成印刷長度：延遲 42–612 s、約隨橋長平方成長、變異低於 15 %、不加材料，並使兩步驟檢測訊號提升 1.8 倍。</td><td>[inferred] 若成立，多步驟紙基檢測的試劑排序就變成設計階段選一個長度，不必加零件或換材料；受益的是想把多步驟檢測做到現場、又不想加組裝的人。</td><td>p.4 §5</td></tr><tr><td>方法選擇</td><td>Washburn 型模型：把橋當作低滲透率多孔區段，預測 t = k·L²；掃五個橋長、每個長度五個元件並擬合；用 3 mm 橋做兩步驟檢測。</td><td>[author] 模型讓延遲成為『印刷尺寸而非材料性質』（§1）；[inferred] 橋長是唯一的旋鈕，而 L² 是一個可以被數據推翻的預測，所以先用最簡單的單參數模型，量測只需要一台相機與一種染色液。</td><td>p.1–2 §1, §2.1, §2.3</td></tr><tr><td>評估計畫</td><td>延遲隨橋長單調且按平方成長、重複性夠好、延遲確實改善兩步驟檢測。</td><td>[inferred] 三件事對應三種疑慮：能不能控制（延遲對長度）、能不能重複（CV）、有沒有用（兩步驟檢測）；而且三件事都能只用相機與染色液完成。</td><td>p.1–2 §2.2, §2.4</td></tr><tr><td>呈現方式</td><td>裝置 → 延遲與模型 → 重複性 → 應用。</td><td>[inferred] 每個結果一張圖、每張圖一個問題，圖序就是論證序；Fig. 3 把文獻值畫成同一軸上的灰條，讓『比舊方法好』一眼可見，也把借來的數字與自己量的放在同等地位。</td><td>Fig. 1–4, p.1–3</td></tr></tbody></table></div>
 <p><b>沒選的替代做法</b>：[inferred] 做橋這一步：糖障壁（延遲取決於材料，變異大 [3]）、機械／磁閥（加零件 [2]）；擬合這一步：本文未見替代模型（沒有比 t = a·L^b 或 a·L + c）；基準這一步：未見並排量測的糖障壁；檢測這一步：未見『橋以外的非延遲區段』的對照。</p>
 <p><b>拿掉會怎樣</b>：[inferred] 『部分』熔融是設計關鍵：完全熔融（150 °C、120 s，全阻隔）會擋死，不熔則沒有延遲，所以 120 °C、60 s 的中間狀態不可替代；但本文沒有掃描熔融程度，無法證明它必要。換成不同熔融度的橋，L² 是否仍成立，沒有被測。</p>
 <p><b>走不通的路</b>：未述</p>
@@ -427,7 +597,7 @@ li{margin:4px 0}
 <div class="chsub">依作者的敘事順序，每一段都附為什麼。</div>
 <div class="box src" data-kind="note"><span class="tag">故事主線</span>And：多步驟紙基檢測需要試劑依序到達，而且要便宜；But：現有的計時元件不是變異大就是要加零件；Therefore：把等待時間印成一段蠟橋的長度，再用一個實際檢測驗收。</div>
 <ol class="steps" role="list"><li><span class="st-t">①情境與痛點</span><span class="st-d">紙基裝置便宜無泵，但多步驟檢測需要試劑依序到達；所有試劑一起 wick 時，步驟重疊、訊號下降。 為什麼：[author] 痛點是『步驟重疊、訊號下降』；[inferred] 先把代價說出來，是因為後面 1.8 倍的比較對象就是這個『一起到達』的狀態。（p.1 §1）</span></li><li><span class="st-t">②缺口與提問</span><span class="st-d">兩類計時元件各有代價：糖障壁變異大、閥要加零件；於是問：定義通道的蠟印步驟能不能同時定義時間？ 為什麼：[author] But 在於現有元件各有代價；[inferred] 提問把『加東西』換成『改一個已經在做的步驟』，所以不增加成本。（p.1 §1）</span></li><li><span class="st-t">③方法選擇</span><span class="st-d">印一段只部分熔融的蠟橋，用 Washburn 型模型預測 t = k·L²。 為什麼：[inferred] 局部降低滲透率但不阻擋，才會變成『慢』而不是『擋』；用 L² 是因為多孔介質中的毛細流動，時間隨距離平方成長，一個旋鈕、一個預測。（p.1–2 §1, §2.1, §2.3）</span></li><li><span class="st-t">④評估計畫</span><span class="st-d">掃橋長 1–5 mm，各 5 個元件，量延遲與 <span class="sym" tabindex="0" data-key="CV">CV</span>；再用 3 mm 橋做<span class="sym" tabindex="0" data-key="兩步驟檢測">兩步驟檢測</span>，對照同時給藥。 為什麼：[inferred] 三個量測對應可控、可重複、有用三個疑慮；全部在 23 °C、45 % RH 一組條件下完成，是為了讓橋長成為唯一變數。（p.1–2 §2.2, §2.4）</span></li><li><span class="st-t">⑤執行與呈現</span><span class="st-d">延遲 42 → 612 s、k = 24.6 s/mm²、<span class="sym" tabindex="0" data-key="R²">R²</span> = 0.97、<span class="sym" tabindex="0" data-key="SD">SD</span> 4 → 81 s；CV 9.3–13.2 %（Fig. 2–3）。 為什麼：[inferred] 先給延遲（能控制），再給 CV（可重複），一個結果一張圖；但 R² 與 CV 都沒有區間，而且短橋的點系統性地在擬合線上方。（Fig. 2–3, p.2–3 §3.1–3.2）</span></li><li><span class="st-t">⑤′第二個結果</span><span class="st-d">兩步驟顏色檢測：3 mm 橋使強度 0.38 對 0.21 a.u.（1.8 倍，每組 3 個元件）。 為什麼：[inferred] 這是『延遲有用』的唯一證據；它回答的是另一個問題（延遲能不能改善檢測），不是同一個旋鈕的延伸，所以另列為 ⑤′。（Fig. 4, p.3 §3.3）</span></li><li><span class="st-t">⑥詮釋與收束</span><span class="st-d">結論：蠟橋把計時變成印刷長度，是排序試劑的實用方法；Abstract 另說最長 15 分鐘與對濕度穩健。 為什麼：[inferred] ⑥ 的 Therefore 把三項結果收成一句『practical』；限定詞（單一濕度、基準取自文獻）留在 Discussion，沒有回到 Abstract 與結論。（p.4 §4–5）</span></li></ol>
-<div class="twrap"><table><caption>作者怎麼讓人相信這個故事</caption><thead><tr><th scope="col">段落</th><th scope="col">手法</th><th scope="col">為什麼有效</th><th scope="col">出處</th></tr></thead><tbody><tr><td>①痛點先行</td><td>第一段先說『步驟重疊、訊號下降』，把後面 1.8 倍的比較對象先放好。</td><td>讀者還沒看到方法就先知道輸贏的尺度，所以結果一出現就能比。</td><td>p.1 §1</td></tr><tr><td>②缺口變成提問</td><td>把『現有元件各有代價』轉成一個問句：蠟印刷步驟能不能也定義時間？</td><td>問句預先排除了『加東西』這條路，讀者會自己期待一個不加東西的答案。</td><td>p.1 §1</td></tr><tr><td>③先寫預測</td><td>在量測之前先寫下 t = k·L² 的預測，再用五個長度去對照。</td><td>預測在先，擬合才像一次檢驗而不是描述，讀者的信任來自它可以被推翻。</td><td>p.1 §1; p.2 §2.3</td></tr><tr><td>④一圖一問</td><td>延遲、重複性、用途各一張圖，圖序就是論證序。</td><td>每個疑慮出現時，下一張圖就接著回答，讀者不必自己拼接。</td><td>Fig. 2–4, p.2–3</td></tr><tr><td>⑤限制留在末段</td><td>把單一濕度與借來的基準放在 Discussion，用平靜的口氣承認。</td><td>坦白提高可信度；但沒有回到 Abstract，所以這也是整個故事最弱的一環。</td><td>p.4 §4</td></tr></tbody></table></div>
+<div class="twrap"><table><caption>作者怎麼讓人相信這個故事</caption><thead><tr><th scope="col">段落</th><th scope="col">手法</th><th scope="col">為什麼有效</th><th scope="col">出處</th></tr></thead><tbody><tr><td class="cw5">①痛點先行</td><td class="cw5">第一段先說『步驟重疊、訊號下降』，把後面 1.8 倍的比較對象先放好。</td><td class="cw5">讀者還沒看到方法就先知道輸贏的尺度，所以結果一出現就能比。</td><td class="cw2">p.1 §1</td></tr><tr><td>②缺口變成提問</td><td>把『現有元件各有代價』轉成一個問句：蠟印刷步驟能不能也定義時間？</td><td>問句預先排除了『加東西』這條路，讀者會自己期待一個不加東西的答案。</td><td>p.1 §1</td></tr><tr><td>③先寫預測</td><td>在量測之前先寫下 t = k·L² 的預測，再用五個長度去對照。</td><td>預測在先，擬合才像一次檢驗而不是描述，讀者的信任來自它可以被推翻。</td><td>p.1 §1; p.2 §2.3</td></tr><tr><td>④一圖一問</td><td>延遲、重複性、用途各一張圖，圖序就是論證序。</td><td>每個疑慮出現時，下一張圖就接著回答，讀者不必自己拼接。</td><td>Fig. 2–4, p.2–3</td></tr><tr><td>⑤限制留在末段</td><td>把單一濕度與借來的基準放在 Discussion，用平靜的口氣承認。</td><td>坦白提高可信度；但沒有回到 Abstract，所以這也是整個故事最弱的一環。</td><td>p.4 §4</td></tr></tbody></table></div>
 </section>
 <section class="ch" id="figures" data-kind="content">
 <h2>逐圖判讀</h2>
@@ -471,8 +641,8 @@ li{margin:4px 0}
 <section class="ch" id="audit" data-kind="content">
 <h2>深讀審計：哪些可信、哪些要打折</h2>
 <div class="chsub">每個主張的判定，以及論文敘事偏離證據的地方。</div>
-<div class="twrap"><table><caption>深讀審計：主張與證據</caption><thead><tr><th scope="col">#</th><th scope="col">主張</th><th scope="col">判定</th><th scope="col">還缺什麼</th></tr></thead><tbody><tr><td>主張 1</td><td>[author] 1–5 mm 的蠟橋使前緣延遲 42–612 s，延遲大致依橋長平方成長，變異低於 15 %（單一條件：23 °C、45 % RH，每長度 5 個元件）。</td><td>暫可採信 (provisional)</td><td>第二批紙／蠟、不同日期的重複；比較 t = a·L^b 或 a·L + c 的替代擬合；每長度只有 5 個元件，CV 的信賴區間未報。</td></tr><tr><td>主張 2</td><td>[author] 二次趨勢支持「橋是低滲透率多孔區段」的 Washburn 型圖像，因此延遲是印刷尺寸而非材料性質。</td><td>假說程度 (hypothetical)</td><td>橋的滲透率或孔隙結構的獨立量測（例如不同熔融度、不同加熱時間的橋）；一個應該失敗的對照，如未加熱的橋或完全熔融的橋；替代模型比較。均質多孔區段 (homogeneous porous section)、低滲透率 (lower permeability) 是未測前提。</td></tr><tr><td>主張 3</td><td>[author] 該方法提供最長 15 分鐘的延遲，且在環境濕度範圍內穩健（Abstract）。</td><td>保留判斷 (withhold)</td><td>L ≳ 6 mm 的量測（由 k = 24.6 反推 900 s 需約 6.0 mm，超出所測範圍 [re-derived]，而且 SD 預期更大）；至少三種濕度的重複。未測前提：現場濕度與 23 °C／45 % RH 等價 (ambient humidity)。</td></tr><tr><td>主張 4</td><td>[author] 蠟橋比糖障壁更可重現（CV &lt; 15 % vs 約 25 %），並且不需要額外材料，是三種計時元件中成本最低的選擇（Fig. 3、Table 1）。</td><td>保留判斷 (withhold)</td><td>糖障壁與蠟橋在同一紙、同一溫濕度、同一 n 並排量測；以及一個成本或組裝時間的量化。未測前提：文獻的 CV 與本文可比 (sugar barrier variation comparable)。</td></tr><tr><td>主張 5</td><td>[author] 把試劑 B 放在 3 mm 橋之後，兩步驟顏色檢測的訊號為同時給藥的 1.8 倍（Abstract 寫成「doubles」）。</td><td>暫可採信 (provisional)</td><td>更多元件（n = 3 太小）、反向對照（一個『不該改善』的檢測，或把橋換成同長度的非延遲區段）、是什麼檢測與 A、B 是什麼。未測前提：緩衝液延遲預測試劑延遲 (dyed buffer delay)。</td></tr></tbody></table></div>
-<div class="twrap"><table><caption>敘事偏離：論文怎麼說 vs 證據到哪裡</caption><thead><tr><th scope="col">位置</th><th scope="col">種類</th><th scope="col">偏離了什麼</th><th scope="col">為什麼要緊</th></tr></thead><tbody><tr><td>Abstract 對 §3.1 與 Table 1</td><td>摘要與內文不符</td><td>Abstract 說最長 15 分鐘（900 s）；本文最大實測延遲是 612 s（約 10.2 分鐘），沒有任何量測點到 900 s。900 s 這個數字只出現在 Table 1 糖障壁那一列的延遲範圍（60-900 s）。用 k = 24.6 反推，900 s 需要約 6.0 mm 的橋，超出所測的 5 mm。深讀判定：C3 withhold。</td><td>Abstract 是多數讀者唯一讀的部分；把借自比較欄的數字當成自己方法的能力，會讓人以為整個延遲範圍都被量過。</td></tr><tr><td>Abstract 對 §2.2 與 §4</td><td>說過頭</td><td>Abstract 說『robust across ambient humidity』（reach：generality）；只在 23 °C、45 % RH 一組條件下量過，Discussion 自己說預期 k 會隨濕度改變。深讀判定：C3 withhold。</td><td>一個條件的結果被寫成一個範圍的性質；而作者在 Discussion 已經預期它會漂移，Abstract 與 Conclusion 卻沒有帶上這個限定。</td></tr><tr><td>Abstract 對 §3.3</td><td>摘要與內文不符</td><td>Abstract 說『doubles』兩步驟檢測的訊號；本文的數字是 1.8 倍（0.38 對 0.21 a.u.），n = 3，一個檢測。『doubles』是湊整，不是結果。深讀判定：C5 provisional。</td><td>1.8 倍在三個元件上已經是觀察到的差異（Welch t 約 4.6，p 約 0.011，re-derived）；改寫成 doubles 把它推到沒有量過的整數，增加的是修辭，不是證據。</td></tr><tr><td>§4 Discussion</td><td>說過頭</td><td>『二次趨勢支持橋是低滲透率多孔區段』：用擬合優度回頭支持機制（reach：mechanism）；擬合只有五個平均值與一個過原點的參數，短橋的點系統性在虛線上方，由 42 與 612 s 兩個端點算的局部冪次約 1.66（re-derived）；沒有獨立量測滲透率，也沒有替代模型。深讀判定：C2 hypothetical。</td><td>機制的證據只有『形狀像』；模型一旦錯了，整個『延遲是印刷尺寸而非材料性質』的主張就沒有地基。</td></tr><tr><td>§3.2 與 Fig. 3</td><td>沒有判準</td><td>「重複性」沒有事先給判準：15 % 是 Fig. 3 上作者自畫的虛線，Methods 沒有說為什麼 15 % 算夠。CV 的點估計低於 15 %，但 n = 5 的 CV 以 χ² 估 95 % 區間約為點估計的 0.6–2.9 倍（9.3 % 約 5.6–27 %，re-derived），不能當作上界。</td><td>一個沒有判準的『低於』等於把門檻畫在剛好高於資料的位置；讀者看到的是『通過』，看不到判準本來就沒有。</td></tr><tr><td>§4 Discussion</td><td>限制一筆帶過</td><td>『長延遲需要更緊的加熱控制』是一個限制（絕對散佈隨長度放大：SD 從 4 s 到 81 s），卻寫成一句帶著解法的順接句。它與 Abstract 的『最長 15 分鐘』正面衝突：越長的延遲越難控制，而 15 分鐘沒有量。</td><td>讀者聽到的是『可以控制，只是要更緊』，而不是『越長越不準，而且沒有量到那裡』。</td></tr><tr><td>§3.2 與 Table 1</td><td>較弱的證據工具</td><td>『比文獻的糖障壁（約 25 %）更可重現』的比較對象是引用的數字，不是並排量測的裝置；Fig. 3 把灰條與本文的藍條畫在同一軸；Discussion 自己承認基準取自文獻。這是比 claim 措辭更弱的工具（reach：equivalence／practical 的跨研究比較）。深讀判定：C4 withhold。</td><td>『比較好』是整篇的賣點之一，卻是整篇唯一沒有同條件量測的比較；而 [3] 的作者之一也是本文作者。</td></tr></tbody></table></div>
+<div class="twrap"><table><caption>深讀審計：主張與證據</caption><thead><tr><th scope="col">#</th><th scope="col">主張</th><th scope="col">判定</th><th scope="col">還缺什麼</th></tr></thead><tbody><tr><td class="cw4">主張 1</td><td class="cw5">[author] 1–5 mm 的蠟橋使前緣延遲 42–612 s，延遲大致依橋長平方成長，變異低於 15 %（單一條件：23 °C、45 % RH，每長度 5 個元件）。</td><td class="cw5">暫可採信 (provisional)</td><td class="cw5">第二批紙／蠟、不同日期的重複；比較 t = a·L^b 或 a·L + c 的替代擬合；每長度只有 5 個元件，CV 的信賴區間未報。</td></tr><tr><td>主張 2</td><td>[author] 二次趨勢支持「橋是低滲透率多孔區段」的 Washburn 型圖像，因此延遲是印刷尺寸而非材料性質。</td><td>假說程度 (hypothetical)</td><td>橋的滲透率或孔隙結構的獨立量測（例如不同熔融度、不同加熱時間的橋）；一個應該失敗的對照，如未加熱的橋或完全熔融的橋；替代模型比較。均質多孔區段 (homogeneous porous section)、低滲透率 (lower permeability) 是未測前提。</td></tr><tr><td>主張 3</td><td>[author] 該方法提供最長 15 分鐘的延遲，且在環境濕度範圍內穩健（Abstract）。</td><td>保留判斷 (withhold)</td><td>L ≳ 6 mm 的量測（由 k = 24.6 反推 900 s 需約 6.0 mm，超出所測範圍 [re-derived]，而且 SD 預期更大）；至少三種濕度的重複。未測前提：現場濕度與 23 °C／45 % RH 等價 (ambient humidity)。</td></tr><tr><td>主張 4</td><td>[author] 蠟橋比糖障壁更可重現（CV &lt; 15 % vs 約 25 %），並且不需要額外材料，是三種計時元件中成本最低的選擇（Fig. 3、Table 1）。</td><td>保留判斷 (withhold)</td><td>糖障壁與蠟橋在同一紙、同一溫濕度、同一 n 並排量測；以及一個成本或組裝時間的量化。未測前提：文獻的 CV 與本文可比 (sugar barrier variation comparable)。</td></tr><tr><td>主張 5</td><td>[author] 把試劑 B 放在 3 mm 橋之後，兩步驟顏色檢測的訊號為同時給藥的 1.8 倍（Abstract 寫成「doubles」）。</td><td>暫可採信 (provisional)</td><td>更多元件（n = 3 太小）、反向對照（一個『不該改善』的檢測，或把橋換成同長度的非延遲區段）、是什麼檢測與 A、B 是什麼。未測前提：緩衝液延遲預測試劑延遲 (dyed buffer delay)。</td></tr></tbody></table></div>
+<div class="twrap"><table><caption>敘事偏離：論文怎麼說 vs 證據到哪裡</caption><thead><tr><th scope="col">位置</th><th scope="col">種類</th><th scope="col">偏離了什麼</th><th scope="col">為什麼要緊</th></tr></thead><tbody><tr><td class="cw5">Abstract 對 §3.1 與 Table 1</td><td class="cw5">摘要與內文不符</td><td class="cw5">Abstract 說最長 15 分鐘（900 s）；本文最大實測延遲是 612 s（約 10.2 分鐘），沒有任何量測點到 900 s。900 s 這個數字只出現在 Table 1 糖障壁那一列的延遲範圍（60-900 s）。用 k = 24.6 反推，900 s 需要約 6.0 mm 的橋，超出所測的 5 mm。深讀判定：C3 withhold。</td><td class="cw5">Abstract 是多數讀者唯一讀的部分；把借自比較欄的數字當成自己方法的能力，會讓人以為整個延遲範圍都被量過。</td></tr><tr><td>Abstract 對 §2.2 與 §4</td><td>說過頭</td><td>Abstract 說『robust across ambient humidity』（reach：generality）；只在 23 °C、45 % RH 一組條件下量過，Discussion 自己說預期 k 會隨濕度改變。深讀判定：C3 withhold。</td><td>一個條件的結果被寫成一個範圍的性質；而作者在 Discussion 已經預期它會漂移，Abstract 與 Conclusion 卻沒有帶上這個限定。</td></tr><tr><td>Abstract 對 §3.3</td><td>摘要與內文不符</td><td>Abstract 說『doubles』兩步驟檢測的訊號；本文的數字是 1.8 倍（0.38 對 0.21 a.u.），n = 3，一個檢測。『doubles』是湊整，不是結果。深讀判定：C5 provisional。</td><td>1.8 倍在三個元件上已經是觀察到的差異（Welch t 約 4.6，p 約 0.011，re-derived）；改寫成 doubles 把它推到沒有量過的整數，增加的是修辭，不是證據。</td></tr><tr><td>§4 Discussion</td><td>說過頭</td><td>『二次趨勢支持橋是低滲透率多孔區段』：用擬合優度回頭支持機制（reach：mechanism）；擬合只有五個平均值與一個過原點的參數，短橋的點系統性在虛線上方，由 42 與 612 s 兩個端點算的局部冪次約 1.66（re-derived）；沒有獨立量測滲透率，也沒有替代模型。深讀判定：C2 hypothetical。</td><td>機制的證據只有『形狀像』；模型一旦錯了，整個『延遲是印刷尺寸而非材料性質』的主張就沒有地基。</td></tr><tr><td>§3.2 與 Fig. 3</td><td>沒有判準</td><td>「重複性」沒有事先給判準：15 % 是 Fig. 3 上作者自畫的虛線，Methods 沒有說為什麼 15 % 算夠。CV 的點估計低於 15 %，但 n = 5 的 CV 以 χ² 估 95 % 區間約為點估計的 0.6–2.9 倍（9.3 % 約 5.6–27 %，re-derived），不能當作上界。</td><td>一個沒有判準的『低於』等於把門檻畫在剛好高於資料的位置；讀者看到的是『通過』，看不到判準本來就沒有。</td></tr><tr><td>§4 Discussion</td><td>限制一筆帶過</td><td>『長延遲需要更緊的加熱控制』是一個限制（絕對散佈隨長度放大：SD 從 4 s 到 81 s），卻寫成一句帶著解法的順接句。它與 Abstract 的『最長 15 分鐘』正面衝突：越長的延遲越難控制，而 15 分鐘沒有量。</td><td>讀者聽到的是『可以控制，只是要更緊』，而不是『越長越不準，而且沒有量到那裡』。</td></tr><tr><td>§3.2 與 Table 1</td><td>較弱的證據工具</td><td>『比文獻的糖障壁（約 25 %）更可重現』的比較對象是引用的數字，不是並排量測的裝置；Fig. 3 把灰條與本文的藍條畫在同一軸；Discussion 自己承認基準取自文獻。這是比 claim 措辭更弱的工具（reach：equivalence／practical 的跨研究比較）。深讀判定：C4 withhold。</td><td>『比較好』是整篇的賣點之一，卻是整篇唯一沒有同條件量測的比較；而 [3] 的作者之一也是本文作者。</td></tr></tbody></table></div>
 </section>
 <section class="ch" id="logic" data-kind="content">
 <h2>邏輯鏈：每一步為什麼成立</h2>
@@ -486,6 +656,10 @@ li{margin:4px 0}
 <div class="chsub">論文自己說的下一步、值得試的延伸、怎麼找相關文獻。</div>
 <ul><li>Tighter heating control for long delays</li><li>Sweep humidity</li><li>Control the degree of fusion</li><li>Measure the sugar barrier side by side, add a reverse-order control</li></ul>
 </section>
+<section class="ch" id="x_overview" data-kind="overview">
+<h2>全貌：帶回去用</h2>
+<p class="ovgoal"><b>讀完能做到：</b>看完之後能說出這篇的設計邏輯、每張圖在說什麼、哪些數字可信、哪些要打折。</p><div class="ovmap"><div class="ovcard"><a class="ovh" href="#keypoint">1. Keypoint：這篇教我的邏輯</a><ul><li>要控制的時序量</li><li>既有製程步驟已決定的幾何尺寸</li><li>它該服從的標度律</li><li>只掃這一個尺寸</li><li>一個實際任務</li></ul></div><div class="ovcard"><a class="ovh" href="#brief">2. 一眼看懂：問題、方法與成果</a><ul><li>橋長決定可重現的延遲：達到（實測）</li><li>機制：橋是低滲透率多孔區段：部分達到</li><li>比糖障壁更可重現：部分達到</li><li>最長 15 分鐘的延遲：沒有證明</li><li>對環境濕度穩健：沒有證明</li><li>改善兩步驟檢測的訊號：達到（實測）</li></ul></div><div class="ovcard"><a class="ovh" href="#people">3. 人物與關聯：誰做的、和哪些論文有關</a><p class="ovq">庫內無資料；只列論文首頁的作者。</p></div><div class="ovcard"><a class="ovh" href="#axis">4. 主軸：為什麼是這個切入點與方法</a><p class="ovq">切入點、核心主張、方法、評估與呈現，各附原因。</p></div><div class="ovcard"><a class="ovh" href="#storyline">5. 故事線：作者怎麼講這個研究</a><p class="ovq">依作者的敘事順序，每一段都附為什麼。</p></div><div class="ovcard"><a class="ovh" href="#figures">6. 逐圖判讀</a><p class="ovq">每張圖先看座標與圖例，再看結果，最後才讀意義。</p></div><div class="ovcard"><a class="ovh" href="#script">7. 口述稿</a><p class="ovq">報告時要說的話：開場、分段、每頁怎麼講、被問到怎麼答、結尾。</p></div><div class="ovcard"><a class="ovh" href="#audit">8. 深讀審計：哪些可信、哪些要打折</a><ul><li>主張 1：暫可採信 (provisional)</li><li>主張 2：假說程度 (hypothetical)</li><li>主張 3：保留判斷 (withhold)</li><li>主張 4：保留判斷 (withhold)</li><li>主張 5：暫可採信 (provisional)</li></ul></div><div class="ovcard"><a class="ovh" href="#logic">9. 邏輯鏈：每一步為什麼成立</a><ul><li>把要控制的時序量改掛到既有製程已決定的尺寸上</li><li>先寫下該尺寸應服從的標度律</li><li>只掃這一個尺寸並與標度律對照</li><li>最後用一個實際任務驗收用途</li></ul></div><div class="ovcard"><a class="ovh" href="#next">10. 延伸與找資料</a><p class="ovq">論文自己說的下一步、值得試的延伸、怎麼找相關文獻。</p></div></div>
+</section>
 <section class="ch" id="x_glossary" data-kind="glossary">
 <h2>詞彙</h2>
 <dl class="gl"><dt id="g_wax-delay-bridge">蠟橋 <span class="en">(wax delay bridge)</span></dt><dd>印在紙通道上、只部分熔入紙中的一段蠟區域；用它的長度決定流體前緣被延遲多久。這篇的核心元件，也是本文自創的名詞。</dd><dt id="g_partially-fused">部分熔融 <span class="en">(partially fused)</span></dt><dd>蠟被加熱到只部分滲進紙纖維、沒有完全封住孔隙的狀態：局部滲透率下降但流體仍可通過，所以是『慢』而不是『擋』。</dd><dt id="g_delay-time">延遲 <span class="en">(delay time)</span></dt><dd>流體前緣抵達檢測區所花的時間，扣掉沒有橋的通道所需時間；這篇所有結果的因變數。</dd><dt id="g_washburn">Washburn</dt><dd>Washburn 方程描述液體在多孔介質中的毛細流動：前進距離的平方大致正比於時間，由黏度、表面張力與有效孔徑決定。這篇借它的 L² 形狀。</dd><dt id="g_permeability">滲透率 <span class="en">(permeability)</span></dt><dd>多孔材料讓流體通過的難易程度；蠟橋的假說是把它局部降低，所以流速變慢。</dd><dt id="g_sugar-barrier">糖障壁 <span class="en">(sugar barrier)</span></dt><dd>以可溶糖層為閘門的計時元件：糖溶解後流體才通過。這篇以文獻 [3] 的數字當對手。</dd><dt id="g_coefficient-of-variation">CV <span class="en">(coefficient of variation)</span></dt><dd>變異係數：標準差除以平均值，用來比較不同尺度下的相對散佈；n 很小時它本身的不確定度很大。</dd><dt id="g_standard-deviation">SD <span class="en">(standard deviation)</span></dt><dd>標準差：一組量測的散佈；這篇的誤差棒是 SD，不是標準誤。</dd><dt id="g_r">R²</dt><dd>決定係數：擬合解釋了資料變異的比例；只有五個平均值與一個參數時，高 R² 不能區分不同的模型形狀。</dd><dt id="g_two-step-assay">兩步驟檢測 <span class="en">(two-step assay)</span></dt><dd>需要兩種試劑依序與樣本反應的檢測；這篇用一個顏色檢測示範，試劑 B 要等試劑 A 結合後才到達。</dd><dt id="g_simultaneous-delivery">同時給藥 <span class="en">(simultaneous delivery)</span></dt><dd>兩種試劑同時到達反應區，是兩步驟檢測的基準條件；也是作者自己設的對照。</dd><dt id="g_detection-zone">檢測區 <span class="en">(detection zone)</span></dt><dd>通道末端讀取訊號的區域；延遲就是前緣抵達這裡的額外時間。</dd><dt id="g_fluid-front">前緣 <span class="en">(fluid front)</span></dt><dd>液體在紙通道中前進的最前端；用影片追蹤它是怎麼得到延遲的。</dd><dt id="g_scaling-law">標度律 <span class="en">(scaling law)</span></dt><dd>描述一個量如何隨另一個量按冪次改變的規律；這篇預測延遲隨橋長的平方成長。</dd><dt id="g_wick">wick</dt><dd>紙或其他多孔材料靠毛細力吸著液體往前走的過程，不需要泵。</dd></dl>
@@ -496,14 +670,14 @@ li{margin:4px 0}
 </section>
 <footer class="buildinfo"><p>日期 <span class="val">2026-11-03</span>　｜　作者 報告者 Presenter</p><p>由論文深讀與敘事紀錄機械轉出；原文 </p></footer>
 </main>
-<aside id="rail" data-rail aria-label="本節速查"><div id="railhead"></div><div id="railbody"></div></aside>
+<aside id="rail" data-rail aria-label="本節速查"><button class="glossbtn" type="button" data-gloss>詞彙表 G</button><div id="railhead"></div><div id="railbody"></div></aside>
 <div id="hint"><span>虛線詞彙與出處：滑過看說明 · 點擊跳到定義處 · ⌫ 返回 · G 詞彙表</span><button class="hx" type="button" aria-label="收合這條提示">×</button></div>
 <div id="gloss" role="dialog" aria-label="詞彙表"><div class="panel"><div id="glosslist"></div></div></div>
 <div id="refcard" role="tooltip"></div>
 <div id="pins" aria-label="釘選的預覽卡片"></div>
 <button id="backpill" type="button">↩ 返回（Backspace）</button>
 <script type="application/json" id="previews">{}</script>
-<script type="application/json" id="rail-data">{"keypoint":{"s":"先看抽象出來的設計邏輯，再看它在這篇裡指的是什麼。","t":["要控制的時序量","既有製程步驟已決定的幾何尺寸","它該服從的標度律","只掃這一個尺寸","一個實際任務"]},"brief":{"s":"問題、全部方法、每個目標有沒有做到。","t":["橋長決定可重現的延遲：達到（實測）","機制：橋是低滲透率多孔區段：部分達到","比糖障壁更可重現：部分達到","最長 15 分鐘的延遲：沒有證明","對環境濕度穩健：沒有證明","改善兩步驟檢測的訊號：達到（實測）"]},"axis":{"s":"切入點、核心主張、方法、評估與呈現，各附原因。"},"storyline":{"s":"依作者的敘事順序，每一段都附為什麼。"},"figures":{"s":"每張圖先看座標與圖例，再看結果，最後才讀意義。"},"script":{"s":"報告時要說的話：開場、分段、每頁怎麼講、被問到怎麼答、結尾。"},"audit":{"s":"每個主張的判定，以及論文敘事偏離證據的地方。","t":["主張 1：暫可採信 (provisional)","主張 2：假說程度 (hypothetical)","主張 3：保留判斷 (withhold)","主張 4：保留判斷 (withhold)","主張 5：暫可採信 (provisional)"]},"logic":{"s":"Keypoint 拆成步驟，每步附依據、限制與出處。","t":["把要控制的時序量改掛到既有製程已決定的尺寸上","先寫下該尺寸應服從的標度律","只掃這一個尺寸並與標度律對照","最後用一個實際任務驗收用途"]},"next":{"s":"論文自己說的下一步、值得試的延伸、怎麼找相關文獻。"}}</script>
+<script type="application/json" id="rail-data">{"keypoint":{"s":"先看抽象出來的設計邏輯，再看它在這篇裡指的是什麼。","t":["要控制的時序量","既有製程步驟已決定的幾何尺寸","它該服從的標度律","只掃這一個尺寸","一個實際任務"]},"brief":{"s":"問題、全部方法、每個目標有沒有做到。","t":["橋長決定可重現的延遲：達到（實測）","機制：橋是低滲透率多孔區段：部分達到","比糖障壁更可重現：部分達到","最長 15 分鐘的延遲：沒有證明","對環境濕度穩健：沒有證明","改善兩步驟檢測的訊號：達到（實測）"]},"people":{"s":"庫內無資料；只列論文首頁的作者。"},"axis":{"s":"切入點、核心主張、方法、評估與呈現，各附原因。"},"storyline":{"s":"依作者的敘事順序，每一段都附為什麼。"},"figures":{"s":"每張圖先看座標與圖例，再看結果，最後才讀意義。"},"script":{"s":"報告時要說的話：開場、分段、每頁怎麼講、被問到怎麼答、結尾。"},"audit":{"s":"每個主張的判定，以及論文敘事偏離證據的地方。","t":["主張 1：暫可採信 (provisional)","主張 2：假說程度 (hypothetical)","主張 3：保留判斷 (withhold)","主張 4：保留判斷 (withhold)","主張 5：暫可採信 (provisional)"]},"logic":{"s":"Keypoint 拆成步驟，每步附依據、限制與出處。","t":["把要控制的時序量改掛到既有製程已決定的尺寸上","先寫下該尺寸應服從的標度律","只掃這一個尺寸並與標度律對照","最後用一個實際任務驗收用途"]},"next":{"s":"論文自己說的下一步、值得試的延伸、怎麼找相關文獻。"}}</script>
 <script>window.SITE_REFS = {"Ref 1：Placeholder 2025":{"t":"Ref 1：Placeholder 2025","d":"Placeholder, A. (2025). Paper devices outside the lab. J. Imag. Microfluid., 0, 1-9.","s":"#r_ref-1","n":true},"Ref 2：Fixture 2024":{"t":"Ref 2：Fixture 2024","d":"Fixture, B. (2024). Magnetic valves on paper. Imag. Lab Chip, 3, 10-18.","s":"#r_ref-2","n":true},"Ref 3：Mockridge 2023":{"t":"Ref 3：Mockridge 2023","d":"Mockridge, C. (2023). Sugar barriers for delayed wicking. Imag. Anal. Methods, 7, 55-61.","s":"#r_ref-3","n":true}};
 window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙通道上、只部分熔入紙中的一段蠟區域；用它的長度決定流體前緣被延遲多久。這篇的核心元件，也是本文自創的名詞。","s":"#g_wax-delay-bridge","n":true},"部分熔融":{"t":"部分熔融 — partially fused","d":"蠟被加熱到只部分滲進紙纖維、沒有完全封住孔隙的狀態：局部滲透率下降但流體仍可通過，所以是『慢』而不是『擋』。","s":"#g_partially-fused","n":true},"延遲":{"t":"延遲 — delay time","d":"流體前緣抵達檢測區所花的時間，扣掉沒有橋的通道所需時間；這篇所有結果的因變數。","s":"#g_delay-time","n":true},"Washburn":{"t":"Washburn","d":"Washburn 方程描述液體在多孔介質中的毛細流動：前進距離的平方大致正比於時間，由黏度、表面張力與有效孔徑決定。這篇借它的 L² 形狀。","s":"#g_washburn","n":true},"滲透率":{"t":"滲透率 — permeability","d":"多孔材料讓流體通過的難易程度；蠟橋的假說是把它局部降低，所以流速變慢。","s":"#g_permeability","n":true},"糖障壁":{"t":"糖障壁 — sugar barrier","d":"以可溶糖層為閘門的計時元件：糖溶解後流體才通過。這篇以文獻 [3] 的數字當對手。","s":"#g_sugar-barrier","n":true},"CV":{"t":"CV — coefficient of variation","d":"變異係數：標準差除以平均值，用來比較不同尺度下的相對散佈；n 很小時它本身的不確定度很大。","s":"#g_coefficient-of-variation","n":true},"SD":{"t":"SD — standard deviation","d":"標準差：一組量測的散佈；這篇的誤差棒是 SD，不是標準誤。","s":"#g_standard-deviation","n":true},"R²":{"t":"R²","d":"決定係數：擬合解釋了資料變異的比例；只有五個平均值與一個參數時，高 R² 不能區分不同的模型形狀。","s":"#g_r","n":true},"兩步驟檢測":{"t":"兩步驟檢測 — two-step assay","d":"需要兩種試劑依序與樣本反應的檢測；這篇用一個顏色檢測示範，試劑 B 要等試劑 A 結合後才到達。","s":"#g_two-step-assay","n":true},"同時給藥":{"t":"同時給藥 — simultaneous delivery","d":"兩種試劑同時到達反應區，是兩步驟檢測的基準條件；也是作者自己設的對照。","s":"#g_simultaneous-delivery","n":true},"檢測區":{"t":"檢測區 — detection zone","d":"通道末端讀取訊號的區域；延遲就是前緣抵達這裡的額外時間。","s":"#g_detection-zone","n":true},"前緣":{"t":"前緣 — fluid front","d":"液體在紙通道中前進的最前端；用影片追蹤它是怎麼得到延遲的。","s":"#g_fluid-front","n":true},"標度律":{"t":"標度律 — scaling law","d":"描述一個量如何隨另一個量按冪次改變的規律；這篇預測延遲隨橋長的平方成長。","s":"#g_scaling-law","n":true},"wick":{"t":"wick","d":"紙或其他多孔材料靠毛細力吸著液體往前走的過程，不需要泵。","s":"#g_wick","n":true}};</script>
 <script>
@@ -631,8 +805,38 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
     var d = document.createElement('div'); d.textContent = e.d; card.appendChild(d);
     if (e.o && e.o.length){ var o = document.createElement('div'); o.className = 'ro'; o.textContent = '又作：' + e.o.join('、'); card.appendChild(o); }
     if (e.s){ var j = document.createElement('div'); j.className = 'rj'; j.textContent = '點擊跳至定義處 · Backspace 返回'; card.appendChild(j); }
+    /* SH-27 (T1): only an entry with full-tier content (x) offers the pin, as one hint line; without x the card is as before */
+    if (hasFull(e) && pins){
+      curKey = 'term:' + sp.dataset.key; card.setAttribute('role', 'group'); card.setAttribute('aria-label', e.t);
+      var h = document.createElement('button'); h.type = 'button'; h.className = 'cpin rmore'; h.textContent = 'P 釘選看完整'; card.appendChild(h);
+    }
     card.style.display = 'block';
     place(sp);
+  }
+  /* SH-27: x = full-tier points (strings or {text, src}), r = a source label; both optional */
+  function hasFull(e){ return !!(e && Array.isArray(e.x) && e.x.length); }
+  function fullText(x){ return typeof x === 'string' ? x : (x && x.text) || ''; }
+  function fullList(e){
+    var ul = document.createElement('ul'); ul.className = 'rx';
+    e.x.forEach(function(x){
+      var li = document.createElement('li'); li.textContent = fullText(x);
+      if (x && x.src){ var s = document.createElement('span'); s.className = 'rxs'; s.textContent = '（' + x.src + '）'; li.appendChild(s); }
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+  /* SH-27 (T2 + T3): a pinned term card — title, definition, 又作, 出處, the full list, × */
+  function fillTerm(box, e){
+    box.textContent = '';
+    function div(cls, txt){ var d = document.createElement('div'); d.className = cls; d.textContent = txt; box.appendChild(d); return d; }
+    div('rt', e.t);
+    div('rd', e.d);
+    if (e.o && e.o.length) div('ro', '又作：' + e.o.join('、'));
+    if (e.r) div('rfrom', '出處：' + e.r);
+    box.appendChild(fullList(e));
+    var act = document.createElement('div'); act.className = 'cact';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'cx'; b.textContent = '×'; b.setAttribute('aria-label', '關閉這張釘選卡片');
+    act.appendChild(b); box.appendChild(act);
   }
   /* title, body, 出自, 前往 + (釘選 | ×): the same layout in the hover card and in a pinned card */
   function fillPreview(box, key, e, pinned){
@@ -658,12 +862,13 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
   function showFor(sp){ if (sp.matches('a[data-pv]')) showPreview(sp); else showCard(sp); }
   function hideCard(){ card.style.display = 'none'; curKey = null; }
   function pinCurrent(){
-    if (!curKey || !PV[curKey]) return;
-    var key = curKey, e = PV[key];
+    var term = curKey && curKey.indexOf('term:') === 0 ? entryFor(curKey.slice(5)) : null;
+    if (!curKey || !(PV[curKey] || hasFull(term))) return;
+    var key = curKey, e = term || PV[key];
     Array.prototype.slice.call(pins.children).forEach(function(c){ if (c.dataset.key === key) pins.removeChild(c); });
     var pc = document.createElement('div'); pc.className = 'pcard'; pc.dataset.key = key;
     pc.setAttribute('role', 'group'); pc.setAttribute('aria-label', '釘選：' + e.t);
-    fillPreview(pc, key, e, true);
+    if (term) fillTerm(pc, e); else fillPreview(pc, key, e, true);
     pins.appendChild(pc);
     while (pins.children.length > 4) pins.removeChild(pins.firstChild);   /* the oldest drops */
     hideCard();
@@ -711,6 +916,13 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
     if (x){ var pc = x.closest('.pcard'); if (pc && pc.parentNode) pc.parentNode.removeChild(pc); return; }
     var sp = t.closest && t.closest('.ref,.sym');
     if (sp){ var en = entryFor(sp.dataset.key); if (en && en.s) jumpTo(en.s); return; }
+    var gm = t.closest && t.closest('.gl-more');
+    if (gm){
+      var list = gm.nextElementSibling, open = gm.getAttribute('aria-expanded') !== 'true';
+      if (list) list.hidden = !open;
+      gm.setAttribute('aria-expanded', open ? 'true' : 'false'); gm.textContent = open ? '收合' : '展開完整';
+      return;
+    }
     var row = t.closest && t.closest('.gl-row.jump');
     if (row){ gloss.classList.remove('open'); jumpTo(row.dataset.sid); return; }
     var a = t.closest && t.closest('a[href]');
@@ -752,6 +964,13 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
       b.appendChild(bb);
       if (e.o && e.o.length) b.appendChild(document.createTextNode('（又作 ' + e.o.join('、') + '）'));
       b.appendChild(document.createTextNode('：' + e.d));
+      /* SH-27 (T2 row, T3 in place): a source label when r exists; an expand button and a hidden list when x exists */
+      if (e.r){ var src = document.createElement('span'); src.className = 'gl-r'; src.textContent = '出處：' + e.r; b.appendChild(src); }
+      if (hasFull(e)){
+        var more = document.createElement('button'); more.type = 'button'; more.className = 'gl-more';
+        more.textContent = '展開完整'; more.setAttribute('aria-expanded', 'false'); b.appendChild(more);
+        var ul = fullList(e); ul.hidden = true; b.appendChild(ul);
+      }
       r.appendChild(a); r.appendChild(b); box.appendChild(r);
     }
     head('本頁出現的編號（點列可跳至定義處 · Esc 關閉）');
@@ -776,14 +995,169 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
   });
   if (HAS_READER){
     gloss.addEventListener('click', function(e){ if (e.target === gloss) gloss.classList.remove('open'); });
+    /* SH-24: the glossary is reachable by pointer too ([data-gloss] buttons, opt-in by markup), not only by the G key */
+    document.querySelectorAll('[data-gloss]').forEach(function(b){ b.addEventListener('click', function(){ buildGloss(); gloss.classList.add('open'); }); });
     pill.addEventListener('click', goBack);
   }
 
   /* 本節速查 rail: the section in view, its decorated tokens and figures. */
   var railEl = document.getElementById('rail'), railHead = document.getElementById('railhead'),
       railBody = document.getElementById('railbody'), railFor = null;
+  /* SH-21 equation rail: on a page with numbered display equations (.eqrow .eqno) the rail follows the READING
+     POSITION instead of listing the section's tokens. It shows the equations that the text on screen cites by
+     number but that are not themselves on screen, and the meaning of the symbols those equations and the
+     equations on screen use, read from the page's symbol table (a table whose first header cell is 符號).
+     Symbols are matched on the TeX annotation, atom by atom (base + optional * + subscript). Only sections that
+     overlap the viewport are measured, so a skipped (content-visibility) section is never laid out (SH-12). */
+  var TEX_SKIP = /^\\(frac|dfrac|tfrac|bar|overline|hat|tilde|vec|dot|sqrt|left|right|big|Big|bigg|Bigg|ln|log|exp|sin|cos|tan|arcsin|arccos|arctan|tag|approx|cdot|times|quad|qquad|to|infty|int|sum|prod|propto|partial|nabla|pm|mp|le|ge|leq|geq|ne|neq|equiv|sim|simeq|Rightarrow|rightarrow|Leftarrow|leftarrow|displaystyle|limits|mathbf|boxed|underbrace|overbrace|ldots|cdots|dots|mid|in|over)$/;
+  var TEX_TEXT = /^\\(text|mathrm|mathit|operatorname|textrm|mbox)$/;
+  function texGroup(s, i){
+    if (s[i] === '{'){ var d = 1, j = i + 1; while (j < s.length && d){ if (s[j] === '{') d++; else if (s[j] === '}') d--; j++; } return [s.slice(i + 1, j - 1), j]; }
+    if (s[i] === '\\'){ var m = /^\\[A-Za-z]+/.exec(s.slice(i)); return m ? [m[0], i + m[0].length] : [s.slice(i, i + 2), i + 2]; }
+    return [s[i] || '', i + 1];
+  }
+  function texFlat(g){ return g.replace(/\\(text|mathrm|mathit|operatorname|textrm|mbox)\s*/g, '').replace(/[{}\s]/g, ''); }
+  function texAtoms(tex){
+    var out = [], s = tex.replace(/\\tag\{[^}]*\}/g, ''), i = 0;
+    while (i < s.length){
+      var c = s[i];
+      if (/\s/.test(c) || c === '{' || c === '}'){ i++; continue; }
+      var g = texGroup(s, i), base = g[0]; i = g[1];
+      if (TEX_TEXT.test(base)){ i = texGroup(s, i)[1]; continue; }
+      if (/^\\[A-Za-z]+$/.test(base) ? TEX_SKIP.test(base) : !/^[A-Za-z]$/.test(base)) continue;
+      var sub = '', star = '', extra = [];
+      for (var k = 0; k < 2; k++){
+        if (s[i] === '_'){ var t = texGroup(s, i + 1); sub = texFlat(t[0]); i = t[1]; }
+        else if (s[i] === '^'){ var u = texGroup(s, i + 1); i = u[1]; if (texFlat(u[0]) === '*') star = '*'; else extra = texAtoms(u[0]); }
+      }
+      out.push(base + star + (sub ? '_' + sub : ''));
+      out.push.apply(out, extra);
+    }
+    return out;
+  }
+  function texOf(m){ var a = m && m.querySelector('annotation[encoding="application/x-tex"]'); return a ? a.textContent : ''; }
+  var SYM_MEANING = /^(意義|含義|定義|說明|meaning|definition)/i;
+  /* the symbol rows an atom list uses: longest symbol first, and an atom taken by a longer symbol is not matched
+     again by a shorter one (the T inside kT is not the transmittance T), the SH-18 longest-wins rule on atoms */
+  function symsIn(atoms, syms){
+    var cand = [], used = [], hit = [];
+    syms.forEach(function(s, si){ s.seqs.forEach(function(q){ cand.push({si: si, q: q}); }); });
+    cand.sort(function(a, b){ return b.q.length - a.q.length; });
+    cand.forEach(function(c){
+      for (var i = 0; i + c.q.length <= atoms.length; i++){
+        var ok = true;
+        for (var j = 0; j < c.q.length; j++) if (used[i + j] || atoms[i + j] !== c.q[j]){ ok = false; break; }
+        if (!ok) continue;
+        for (j = 0; j < c.q.length; j++) used[i + j] = true;
+        if (hit.indexOf(c.si) < 0) hit.push(c.si);
+      }
+    });
+    return hit.sort(function(a, b){ return a - b; }).map(function(si){ return syms[si]; });
+  }
+  var EQ = null;
+  function eqInit(){
+    var rows = document.querySelectorAll('main .eqrow');
+    if (!rows.length) return null;
+    var byNo = {}, list = [];
+    rows.forEach(function(r){
+      var no = r.querySelector('.eqno'), m = r.querySelector('math'); if (!no || !m) return;
+      var num = no.textContent.replace(/[()\s]/g, ''); if (!num || byNo[num]) return;
+      if (!r.id) r.id = 'eq-' + num;
+      var box = r.closest('[data-label]');
+      var e = {num: num, row: r, math: m, sec: r.closest('section.ch'), atoms: texAtoms(texOf(m)),
+               label: box ? box.getAttribute('data-label') : ''};
+      byNo[num] = e; list.push(e);
+    });
+    if (!list.length) return null;
+    /* the symbol table: header cells 符號 | 意義…; a row's first cell holds one or more symbols separated by commas.
+       A table whose second header is a value column (符號 | 數值, an example's givens) is not a symbol table. */
+    var syms = [];
+    document.querySelectorAll('main table').forEach(function(t){
+      var th = t.querySelectorAll('thead th');
+      if (th.length < 2 || th[0].textContent.trim() !== '符號' || !SYM_MEANING.test(th[1].textContent.trim())) return;
+      t.querySelectorAll('tbody tr').forEach(function(tr){
+        var td = tr.children; if (td.length < 2) return;
+        var seqs = [], maths = td[0].querySelectorAll('math');
+        maths.forEach(function(m){
+          var s = texOf(m), parts = [], d = 0, cur = '';
+          for (var i = 0; i < s.length; i++){ var ch = s[i]; if (ch === '{') d++; if (ch === '}') d--; if (ch === ',' && !d){ parts.push(cur); cur = ''; } else cur += ch; }
+          parts.push(cur);
+          parts.forEach(function(p){ var a = texAtoms(p); if (a.length) seqs.push(a); });
+        });
+        if (seqs.length){
+          var cell = document.createElement('span'); cell.className = 'gl-cell';
+          Array.prototype.forEach.call(td[0].childNodes, function(n){ cell.appendChild(n.cloneNode(true)); });
+          syms.push({seqs: seqs, cell: cell, meaning: td[1].textContent.trim()});
+        }
+      });
+    });
+    /* leaf text blocks that cite an equation number, with the numbers they cite (an equation's own .eqno excluded) */
+    var cites = [], RX = /\((\d+(?:\.\d+)*[a-z]?)\)/g;
+    document.querySelectorAll('main p, main li, main td, main th, main figcaption, main blockquote').forEach(function(b){
+      if (b.querySelector('p, li')) return;
+      var w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), n, txt = '';
+      while ((n = w.nextNode())){ if (!n.parentNode.closest('.eqno, math')) txt += n.nodeValue; }
+      var got = [], mm; RX.lastIndex = 0;
+      while ((mm = RX.exec(txt))){ if (byNo[mm[1]] && got.indexOf(mm[1]) < 0) got.push(mm[1]); }
+      if (got.length) cites.push({el: b, sec: b.closest('section.ch'), nums: got});
+    });
+    return {byNo: byNo, list: list, syms: syms, cites: cites, secs: document.querySelectorAll('main section.ch'), key: null};
+  }
+  function onScreen(el, top, bot){ var r = el.getBoundingClientRect(); return r.bottom > top && r.top < bot && r.height > 0; }
+  function railEq(sec){
+    var top = 56, bot = window.innerHeight, live = [], cited = [], shown = [];
+    /* measure only inside the sections that overlap the viewport (a skipped section is never forced into layout) */
+    EQ.secs.forEach(function(s){ if (onScreen(s, 0, bot)) live.push(s); });
+    var inLive = function(s){ return !s || live.indexOf(s) >= 0; };
+    EQ.cites.forEach(function(c){ if (inLive(c.sec) && onScreen(c.el, top, bot)) c.nums.forEach(function(x){ if (cited.indexOf(x) < 0) cited.push(x); }); });
+    EQ.list.forEach(function(e){ if (inLive(e.sec) && onScreen(e.row, top, bot)) shown.push(e.num); });
+    cited = cited.filter(function(x){ return shown.indexOf(x) < 0; }).slice(0, 6);
+    var key = cited.join(',') + '|' + shown.join(',') + '|' + (sec ? sec.id : '');
+    if (key === EQ.key) return; EQ.key = key;
+    var h = sec && sec.querySelector('h2');
+    railHead.textContent = '';
+    var rt = document.createElement('div'); rt.className = 'rt'; rt.textContent = '本段式子與符號'; railHead.appendChild(rt);
+    var rs = document.createElement('div'); rs.className = 'rs'; rs.textContent = h ? h.textContent : ''; railHead.appendChild(rs);
+    railBody.textContent = '';
+    var hd = document.createElement('h3'); hd.textContent = '引用的式子'; railBody.appendChild(hd);
+    if (!cited.length){ var none = document.createElement('div'); none.className = 'rnone'; none.textContent = '畫面上的文字沒有引用畫面外的式子'; railBody.appendChild(none); }
+    cited.forEach(function(num){
+      var e = EQ.byNo[num];
+      var a = document.createElement('a'); a.className = 'rf'; a.setAttribute('href', '#' + e.row.id);
+      a.textContent = '(' + num + ')' + (e.label ? '　' + e.label : ''); railBody.appendChild(a);
+      var box = document.createElement('div'); box.className = 'eqm'; box.appendChild(e.math.cloneNode(true)); railBody.appendChild(box);
+    });
+    var atoms = [];
+    cited.concat(shown).forEach(function(num){ atoms = atoms.concat(EQ.byNo[num].atoms, ['|']); });
+    var rows = symsIn(atoms, EQ.syms).slice(0, 12);
+    if (rows.length){
+      var sh = document.createElement('h3'); sh.textContent = '式子裡的符號'; railBody.appendChild(sh);
+      rows.forEach(function(s){
+        var r = document.createElement('div'); r.className = 'gl-row';
+        var k = document.createElement('span'); k.className = 'gl-k';
+        k.appendChild(s.cell.cloneNode(true));   /* the whole cell, so the separators between its formulas stay */
+        var b = document.createElement('span'); b.textContent = s.meaning;
+        r.appendChild(k); r.appendChild(b); railBody.appendChild(r);
+      });
+    }
+    /* an equation wider than the rail is scaled down to fit, in the next frame: every width is read before any
+       font-size is written, once per rail change, never per scroll event (SH-12) */
+    requestAnimationFrame(function(){
+      var boxes = railBody.querySelectorAll('.eqm'), fit = [];
+      boxes.forEach(function(bx){ var m = bx.firstChild; fit.push(m && m.scrollWidth > bx.clientWidth + 1 ? 0.96 * bx.clientWidth / m.scrollWidth : 1); });   /* 0.96: glyph extents do not scale exactly */
+      boxes.forEach(function(bx, i){ if (fit[i] < 1) bx.style.fontSize = Math.max(10, Math.floor(15 * fit[i] * 10) / 10) + 'px'; });
+    });
+  }
   function rail(best){
     if (!railEl) return;
+    if (EQ === null) EQ = eqInit() || false;
+    if (EQ){
+      if (getComputedStyle(railEl).display === 'none') return;   /* below the look's rail breakpoint the rail is not shown */
+      var s0 = null;
+      if (best){ var t0 = document.getElementById(best.getAttribute('href').slice(1)); if (t0) s0 = t0.closest('section.ch') || t0; }
+      railEq(s0 || document.querySelector('section.ch'));
+      return;
+    }
     var sec = null;
     if (best){ var target = document.getElementById(best.getAttribute('href').slice(1)); if (target) sec = target.closest('section.ch') || target; }
     if (!sec) sec = document.querySelector('section.ch');
@@ -805,7 +1179,7 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
       var b = document.createElement('span'); b.textContent = e.d;
       r.appendChild(a); r.appendChild(b); railBody.appendChild(r); n++;
     });
-    if (!n){ var none = document.createElement('div'); none.className = 'rs'; none.style.fontWeight = '400'; none.style.color = 'var(--muted)'; none.textContent = '本節沒有代號'; railBody.appendChild(none); }
+    if (!n){ var none = document.createElement('div'); none.className = 'rs rs-none'; none.textContent = '本節沒有代號'; railBody.appendChild(none); }
     var figs = sec.querySelectorAll('figure.tb');
     if (figs.length){
       var fh = document.createElement('h3'); fh.textContent = '本節圖表'; railBody.appendChild(fh);
@@ -826,11 +1200,21 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
   }
   var scrollJobs = [];
   window.addEventListener('scroll', perFrame(function(){ scrollJobs.forEach(function(f){ f(); }); }), {passive:true});
+  /* SH-24 reading progress (opt-in: the page carries [data-progress] with [data-progress-fill] and
+     [data-progress-text]): 0 % while main's top is at the viewport top, 100 % once its last line reaches the viewport
+     bottom; a page that fits one screen reads 100 %. Measured in cur() before any write, so a scroll frame still
+     forces at most one layout (SH-12). Sections above the current one get data-state="read" (styled by SH-22 only). */
+  var mainEl = document.querySelector('main'), pBox = document.querySelector('[data-progress]'),
+      pFill = document.querySelector('[data-progress-fill]'), pText = document.querySelector('[data-progress-text]');
+  if (mainEl && pBox && pFill && pText) pBox.hidden = false; else pBox = null;
   function cur(){
-    var y = window.scrollY + 120, best = null;
-    links.forEach(function(a){ var el = document.getElementById(a.getAttribute('href').slice(1)); if (el && el.getBoundingClientRect().top + window.scrollY <= y) best = a; });
-    links.forEach(function(a){ a.classList.toggle('cur', a === best); });
-    rail(best);
+    var y = window.scrollY + 120, best = null, bi = -1, pct = 0;
+    links.forEach(function(a, i){ var el = document.getElementById(a.getAttribute('href').slice(1)); if (el && el.getBoundingClientRect().top + window.scrollY <= y){ best = a; bi = i; } });
+    if (pBox){ var r = mainEl.getBoundingClientRect(), span = r.height - window.innerHeight;
+      pct = span <= 0 ? 100 : Math.round(Math.min(1, Math.max(0, -r.top / span)) * 100); }
+    rail(best);   /* before the class writes below: the equation rail measures, and must not force a layout */
+    links.forEach(function(a, i){ a.classList.toggle('cur', a === best); if (i < bi) a.dataset.state = 'read'; else delete a.dataset.state; });
+    if (pBox){ pFill.style.transform = 'scaleX(' + pct / 100 + ')'; pText.textContent = '已讀 ' + pct + '%'; }
   }
   scrollJobs.push(cur);
 
@@ -883,9 +1267,25 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
      that does not parse or is out of bounds is ignored, so the page renders with storage absent or throwing. */
   var LKEY = 'research-site-layout-v1';
   var SPEC = {nav:{min:180, max:480}, rail:{min:200, max:560}}, MAIN_MIN = 480, STEP = 16;
-  var mqNav = window.matchMedia('(min-width:921px)'), mqRail = window.matchMedia('(min-width:1500px)');
+  var mqNav = window.matchMedia('(min-width:921px)');
   var root = document.documentElement;
   var vw = root.clientWidth;   /* read on init and resize only (SH-12): never between a style write and the next frame */
+  /* SH-22: the rail's breakpoint belongs to the look (site.css rail switch), so it is read from --rail-display, never
+     written here as a number; read with vw, on init and resize only */
+  function readRailOn(){ return getComputedStyle(root).getPropertyValue('--rail-display').trim() === 'block'; }
+  var railOn = readRailOn();
+  /* SH-25 lean rail (opt-in: <html data-rail="lean">), run once after decorate() and decorateLinks(): a page with no
+     decorated token and no figure or numbered equation gets .rail-none (the rail stays closed); one with neither a
+     token nor a previewable link (a[data-pv]) also gets .no-tokens (the hint bar, which explains both, goes). Both are
+     CSS switches, so railOn is read again here, before initLayout() uses it. */
+  function leanRail(){
+    if (root.getAttribute('data-rail') !== 'lean') return;
+    var m = document.querySelector('main'); if (!m) return;
+    if (m.querySelector('span[data-key]')) return;
+    if (!m.querySelector('a[data-pv]')) root.classList.add('no-tokens');
+    if (!m.querySelector('figure.tb, .eqrow')) root.classList.add('rail-none');
+    railOn = readRailOn();
+  }
   var L = {nav:null, rail:null, navOff:false, railOff:false};
   var HDL = {}, TGL = {};
   function numOk(v, side){ return typeof v === 'number' && isFinite(v) && v >= SPEC[side].min && v <= SPEC[side].max; }
@@ -902,7 +1302,7 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
   function saveLayout(){
     try { window.localStorage.setItem(LKEY, JSON.stringify(L)); } catch (e) { fail('layout-save', e); }
   }
-  function shownSide(side){ return side === 'nav' ? mqNav.matches : mqRail.matches; }
+  function shownSide(side){ return side === 'nav' ? mqNav.matches : railOn; }
   function defW(side){ return side === 'nav' ? 310 : Math.min(300, Math.max(220, window.innerWidth * 0.16)); }
   function widthOf(side){
     if (!shownSide(side) || L[side + 'Off']) return 0;
@@ -985,7 +1385,7 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
     });
     loadLayout();
     applyLayout();
-    window.addEventListener('resize', perFrame(function(){ vw = root.clientWidth; applyLayout(); }));
+    window.addEventListener('resize', perFrame(function(){ vw = root.clientWidth; railOn = readRailOn(); applyLayout(); }));
   }
 
   /* ---- self-test print, nav filter, narrow-window nav drawer (accepted 2026-10-18, course-notes site)
@@ -1094,6 +1494,7 @@ window.SITE_SYMS = {"蠟橋":{"t":"蠟橋 — wax delay bridge","d":"印在紙�
   try { navFilter(); } catch (e) { fail('nav-filter', e); }
   try { navDrawer(); } catch (e) { fail('nav-drawer', e); }
   try { decorateLinks(); } catch (e) { fail('link-previews', e); }
+  try { leanRail(); } catch (e) { fail('lean-rail', e); }
   try { evidenceFilter(); } catch (e) { fail('evidence-filter', e); }
   try { restoreHash(); } catch (e) { fail('restore-hash', e); }
   try { initLayout(); } catch (e) { fail('layout', e); }

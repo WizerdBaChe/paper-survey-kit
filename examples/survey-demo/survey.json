@@ -1,0 +1,51 @@
+{
+ "schema": "paper-story/survey@2",
+ "title": {"en": "Timing elements for paper microfluidics (fictional demo)", "zh": "紙微流道的計時零件怎麼選（虛構示範）"},
+ "date": "2026-12-22",
+ "runs": ["../library/Placeholder2026_wax-delay-bridges"],
+ "slide_sources": [{"file": "papers.json"}],
+ "selection": {
+  "criteria": [
+   {"en": "Solves the same task: make one reagent arrive later than another on paper", "zh": "解的是同一件事：讓一種試劑在紙上比另一種晚到"},
+   {"en": "Reports the device-to-device variation of the timing", "zh": "有報告計時在不同元件之間的變異"},
+   {"en": "Names what the timing element adds to the process", "zh": "說得出計時零件替製程多加了什麼"}
+  ],
+  "grouping": {
+   "axis": {"en": "what the timing element adds", "zh": "計時零件多加了什麼"},
+   "groups": [
+    {
+     "name": {"en": "Nothing added: printed in the same step", "zh": "不加東西：同一道印刷完成"},
+     "runs": ["Placeholder2026_wax-delay-bridges"],
+     "shared_limit": {"en": "The delay is fixed once printed", "zh": "印好之後延遲就固定了"}
+    },
+    {
+     "name": {"en": "Extra material or parts", "zh": "另外加料或加零件"},
+     "runs": ["Mockridge2023_sugar-barriers", "Fixture2024_magnetic-valves"],
+     "shared_limit": {"en": "Each device needs an extra making step", "zh": "每個元件都多一道製作步驟"}
+    }
+   ]
+  }
+ },
+ "comparison": {
+  "columns": [
+   {"key": "source", "label": {"en": "Paper", "zh": "論文"}},
+   {"key": "added", "label": {"en": "What it adds", "zh": "多加了什麼"}},
+   {"key": "delay", "label": {"en": "Delay (s)", "zh": "延遲（s）"}, "quantity": "液體前緣的延遲時間"},
+   {"key": "cv", "label": {"en": "Variation (%)", "zh": "延遲變異（%）"}, "quantity": "延遲時間的變異係數"}
+  ],
+  "rows": [
+   {"run": "Placeholder2026_wax-delay-bridges", "values": {
+    "added": {"en": "nothing", "zh": "沒有"},
+    "delay": {"text": "42–612", "quantity": "液體前緣的延遲時間", "locator": "Fig. 2"},
+    "cv": {"text": "9.3–13.2", "quantity": "延遲時間的變異係數", "locator": "Fig. 3"}}},
+   {"run": "Mockridge2023_sugar-barriers", "values": {
+    "added": {"en": "a dried sugar layer", "zh": "一層乾燥的糖"},
+    "delay": {"text": "60–900", "quantity": "液體前緣的延遲時間"},
+    "cv": {"text": "約 25", "quantity": "延遲時間的變異係數"}}},
+   {"run": "Fixture2024_magnetic-valves", "values": {
+    "added": {"en": "three parts per valve", "zh": "每個閥三個零件"},
+    "delay": {"en": "set by the user", "zh": "由使用者決定"},
+    "cv": {"text": "< 5", "quantity": "開閥時間的變異"}}}
+  ]
+ }
+}

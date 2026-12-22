@@ -334,6 +334,23 @@
    ]
   },
   {
+   "id": "people",
+   "heading": "人物與關聯：誰做的、和哪些論文有關",
+   "summary": "庫內無資料；只列論文首頁的作者。",
+   "blocks": [
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "庫內無資料",
+     "text": "這篇的紀錄沒有 DOI，關係庫無法對上。"
+    },
+    {
+     "type": "para",
+     "text": "**作者（論文首頁）**：Ada Placeholder、Ben Fixture、Cleo Mockridge"
+    }
+   ]
+  },
+  {
    "id": "axis",
    "heading": "主軸：為什麼是這個切入點與方法",
    "summary": "切入點、核心主張、方法、評估與呈現，各附原因。",

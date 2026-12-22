@@ -873,7 +873,7 @@
   },
   "verdicts": [
    {
-    "goal": "Repeatable delay set by length",
+    "goal": "Delay set by length",
     "judged_by": "Fit and CV",
     "result": "42-612 s; CV under 15 percent",
     "status": "achieved"
