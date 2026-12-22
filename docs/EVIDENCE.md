@@ -96,6 +96,8 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 - 不宣稱逐步說明區塊在真實網站裡跑過：`HOSTS.md` 是原作者環境的接口規範，這個 repo 只跑 `build.py selftest` 的範例與壞輸入；播放器檔案的上游比對（AssetVault）同樣是 UNDETERMINED。
 - L13 的五個範本封面自測控制在空白底上印 SKIP（沒有範本可比），所以「封面不留範本殘餘」在這個 repo 只有程式路徑被跑過，
   沒有被範本資料驗證過。
+- v1.3.0 的乾淨環境：`verify/fresh_clone_run.txt` 最前面四次從乾淨 clone（commit d5f939a）、空 HOME 的跑法：依賴齊全 13 of 13 ok、擋掉 PowerPoint 13 of 13 ok、
+  拿掉 `node` 時 K3 明確失敗（12 of 13，`MISSING DEPENDENCY: Node.js on PATH`）、模擬沒有 `cmd` 的主機 13 of 13 ok（K5b 50 passed、1 skipped）。
 - v1.2.1 的乾淨環境：同一檔接下來四次從乾淨 clone（commit 084ee4c）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok、
   拿掉 `node` 時 K3 明確失敗（9 of 10，`MISSING DEPENDENCY: Node.js on PATH`）；模擬沒有 `cmd` 的主機時 K5b 為 50 passed、1 skipped，10 of 10 ok，
   同一模擬在 v1.2.0 是 K5b 1 failed（9 of 10）。這是在 Windows 上的模擬，不是 Linux 實跑；Linux 上的修正結果要等外部冷跑確認。

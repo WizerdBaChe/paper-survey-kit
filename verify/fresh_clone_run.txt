@@ -1,3 +1,98 @@
+v1.3.0 candidate: fresh clone of commit d5f939a (reference-impl from origin 5b116df2b; later commits change only docs and
+this transcript) into a new scratch folder, then from its root, with HOME, USERPROFILE and CLAUDE_CONFIG_DIR pointed at a
+new empty folder: python -X utf8 verify/run_controls.py <new scratch dir>. Four runs, Windows 11, 2026-12-22. Variant 4
+simulates a host without `cmd` the way the v1.2.1 runs below did; it is a simulation on Windows, not a Linux run.
+
+clone at d5f939a docs: describe v1.3.0 and pin the install to its tag
+
+# variant 1: full (nothing blocked or hidden)
+env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1, node v24.22.1
+K1   render_story.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
+K2   lab_deck.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
+K3   build.py selftest: exit 0, 'selftest: ALL PASS' found -> ok
+K4   test_fill_gate.py : exit 0, 'test_fill_gate: PASS' found -> ok
+K5a  glossary.py --selftest: exit 0, 'selftest OK' found -> ok
+K5c  survey.py --selftest: exit 0, 'OK' found -> ok
+K5d  deck_extract.py --selftest: exit 0, 'OK' found -> ok
+K5b  paper-distill pytest: exit 0, 51 passed in 2.76s -> ok
+K6   verify_run: shipped V2 PASS, FAIL lines 0 (exit 0) vs quote altered at paper_says/conclusion_quote V2 WARN (exit 0) -> ok
+K7a  verify_story: shipped exit 0, V2 FAIL False vs entry_point.why emptied exit 2, V2 FAIL True -> ok
+K7b  verify_story: shipped V11 FAIL False vs drift[0].quote altered exit 2, V11 FAIL True -> ok
+K8   make_paper.py text-layer sha256: shipped 47a2aa796d1f7327 vs regenerated 47a2aa796d1f7327 -> ok
+K9   survey demo: exit 0, content identical, INV-S3 False vs a number altered at comparison/rows/1/values/delay/text INV-S3 True (exit 0) -> ok
+controls: 13 of 13 ok
+# exit=0
+
+# variant 2: PowerPoint COM blocked (--block win32com,pythoncom,pywintypes)
+block_imports: python modules blocked ['win32com', 'pythoncom', 'pywintypes']; executables hidden -; mode PYTHONPATH (-I children NOT covered)
+probe win32com: BLOCKED (want BLOCKED) -> ok
+probe win32com (-I child): IMPORTED (want BLOCKED) -> not covered in this mode
+probe pythoncom: BLOCKED (want BLOCKED) -> ok
+probe pythoncom (-I child): IMPORTED (want BLOCKED) -> not covered in this mode
+probe pywintypes: BLOCKED (want BLOCKED) -> ok
+probe pywintypes (-I child): IMPORTED (want BLOCKED) -> not covered in this mode
+probe json: IMPORTED (want IMPORTED) -> ok
+probe json (-I child): IMPORTED (want IMPORTED) -> ok
+block_imports: python modules blocked ['win32com', 'pythoncom', 'pywintypes']; executables hidden -; mode PYTHONPATH (-I children NOT covered)
+env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1, node v24.22.1
+K1   render_story.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
+K2   lab_deck.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
+K3   build.py selftest: exit 0, 'selftest: ALL PASS' found -> ok
+K4   test_fill_gate.py : exit 0, 'test_fill_gate: PASS' found -> ok
+K5a  glossary.py --selftest: exit 0, 'selftest OK' found -> ok
+K5c  survey.py --selftest: exit 0, 'OK' found -> ok
+K5d  deck_extract.py --selftest: exit 0, 'OK' found -> ok
+K5b  paper-distill pytest: exit 0, 51 passed in 2.48s -> ok
+K6   verify_run: shipped V2 PASS, FAIL lines 0 (exit 0) vs quote altered at paper_says/conclusion_quote V2 WARN (exit 0) -> ok
+K7a  verify_story: shipped exit 0, V2 FAIL False vs entry_point.why emptied exit 2, V2 FAIL True -> ok
+K7b  verify_story: shipped V11 FAIL False vs drift[0].quote altered exit 2, V11 FAIL True -> ok
+K8   make_paper.py text-layer sha256: shipped 47a2aa796d1f7327 vs regenerated 47a2aa796d1f7327 -> ok
+K9   survey demo: exit 0, content identical, INV-S3 False vs a number altered at comparison/rows/1/values/delay/text INV-S3 True (exit 0) -> ok
+controls: 13 of 13 ok
+block_imports: child exit 0
+# exit=0
+
+# variant 3: node hidden from PATH (--hide-exe node)
+block_imports: python modules blocked -; executables hidden ['node']; mode PYTHONPATH (-I children NOT covered)
+env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1, node absent
+K1   render_story.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
+K2   lab_deck.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
+K3   build.py selftest: exit 1, 'selftest: ALL PASS' absent -> MISSING DEPENDENCY: Node.js on PATH
+K4   test_fill_gate.py : exit 0, 'test_fill_gate: PASS' found -> ok
+K5a  glossary.py --selftest: exit 0, 'selftest OK' found -> ok
+K5c  survey.py --selftest: exit 0, 'OK' found -> ok
+K5d  deck_extract.py --selftest: exit 0, 'OK' found -> ok
+K5b  paper-distill pytest: exit 0, 51 passed in 2.01s -> ok
+K6   verify_run: shipped V2 PASS, FAIL lines 0 (exit 0) vs quote altered at paper_says/conclusion_quote V2 WARN (exit 0) -> ok
+K7a  verify_story: shipped exit 0, V2 FAIL False vs entry_point.why emptied exit 2, V2 FAIL True -> ok
+K7b  verify_story: shipped V11 FAIL False vs drift[0].quote altered exit 2, V11 FAIL True -> ok
+K8   make_paper.py text-layer sha256: shipped 47a2aa796d1f7327 vs regenerated 47a2aa796d1f7327 -> ok
+K9   survey demo: exit 0, content identical, INV-S3 False vs a number altered at comparison/rows/1/values/delay/text INV-S3 True (exit 0) -> ok
+controls: 12 of 13 ok; MISMATCH: K3
+block_imports: child exit 1
+# exit=1
+
+# variant 4: host without `cmd`, simulated (sitecustomize on PYTHONPATH)
+probe cmd: refused (want refused) -> ok
+env: python 3.12.7, Windows 11, pymupdf 1.26.7, python-pptx 1.0.2, playwright 1.62.0, jsonschema 4.26.0, pytest 9.1.1, node v24.22.1
+K1   render_story.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
+K2   lab_deck.py --selftest: exit 0, 'SELFTEST PASS' found -> ok
+K3   build.py selftest: exit 0, 'selftest: ALL PASS' found -> ok
+K4   test_fill_gate.py : exit 0, 'test_fill_gate: PASS' found -> ok
+K5a  glossary.py --selftest: exit 0, 'selftest OK' found -> ok
+K5c  survey.py --selftest: exit 0, 'OK' found -> ok
+K5d  deck_extract.py --selftest: exit 0, 'OK' found -> ok
+K5b  paper-distill pytest: exit 0, 50 passed, 1 skipped in 1.86s -> ok
+K6   verify_run: shipped V2 PASS, FAIL lines 0 (exit 0) vs quote altered at paper_says/conclusion_quote V2 WARN (exit 0) -> ok
+K7a  verify_story: shipped exit 0, V2 FAIL False vs entry_point.why emptied exit 2, V2 FAIL True -> ok
+K7b  verify_story: shipped V11 FAIL False vs drift[0].quote altered exit 2, V11 FAIL True -> ok
+K8   make_paper.py text-layer sha256: shipped 47a2aa796d1f7327 vs regenerated 47a2aa796d1f7327 -> ok
+K9   survey demo: exit 0, content identical, INV-S3 False vs a number altered at comparison/rows/1/values/delay/text INV-S3 True (exit 0) -> ok
+controls: 13 of 13 ok
+# exit=0
+
+====================================================================================================
+
 v1.2.1 candidate: fresh clone of commit 084ee4c (reference-impl from origin 5803604; later commits change only docs and
 this transcript) into a new scratch folder, then from its root, with HOME, USERPROFILE and CLAUDE_CONFIG_DIR pointed at a
 new empty folder: python -X utf8 verify/run_controls.py <new scratch dir>. Four runs, Windows 11, 2026-12-11. Variant 4
