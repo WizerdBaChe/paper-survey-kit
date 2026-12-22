@@ -1,7 +1,8 @@
 # Third-party notices
 
-Checked on 2026-12-10 (v1.2.0; the control-fixture and runtime-dependency rows were first checked 2026-11-03 and
-re-read for this release; the Node.js row is new). Everything else in this repository is the author's own work (see `LICENSE`,
+Checked on 2026-12-22 (v1.3.0: the ten new files of `reference-impl/` were checked and none is third-party; the
+control-fixture and runtime-dependency rows were first checked 2026-11-03, the Node.js row 2026-12-10, and no dependency was
+added since). Everything else in this repository is the author's own work (see `LICENSE`,
 `LICENSE-DOCS`); the demo paper in `examples/fictional-paper/` is fictional and written for this kit.
 
 ## Control fixtures cut from an open-access paper (CC BY 4.0)
@@ -47,6 +48,12 @@ the author (presenter 「示範」, an invented GaN paper title) and is the auth
 The step-player files under `reference-impl/tools/carriers/common/vendor/step-player/` (`step-player.js`,
 `step-player-model.js`, `step-player.css`) are the author's own asset (an AssetVault component, copied in as the
 carrier's vendor files), not third-party code; they are covered by this repository's MIT licence (`LICENSE`).
+
+The files under `reference-impl/tools/carriers/html-explainer/vendor/` (`site.css`, `site.js`, `theme.css`,
+`odometer-counter.css`, `odometer-counter.js`, `copy-feedback-button.css`, `copy-feedback-button.js`,
+`prose-doc-layer.css`) are the author's own assets as well, under the same licence. The rice-paper
+ground is SVG noise written in `site.css`; no picture file is involved. The rolling number was written from scratch after
+watching a public demo of the effect (screenbench.dev, "Odometer Counter"); no code, markup or values were copied.
 
 This repository's MIT code imports PyMuPDF; it does not include or modify it.
 

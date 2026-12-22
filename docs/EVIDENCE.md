@@ -1,33 +1,37 @@
 # 證據（EVIDENCE）
 
 這份說明這次發版實際量了什麼、每條方法規則從哪來、哪些由程式強制、哪些不宣稱。
-行號以 v1.2.1 的 `reference-impl/` 為準，每次發版重新核對（v1.2.1 用 relines 從 v1.2.0 重新對映，6 個行號移動、0 個遺失）。
+行號以 v1.3.0 的 `reference-impl/` 為準，每次發版重新核對（v1.3.0 用 relines 從 v1.2.1 重新對映，6 個行號移動、0 個遺失）。
 
-## 實測（v1.2.1）
+## 實測（v1.3.0）
 
 環境：Windows 11、Python 3.12.7、PyMuPDF 1.26.7、python-pptx 1.0.2、playwright 1.62.0、jsonschema 4.26.0、pytest 9.1.1。
 
-**驗收控制（`verify/controls_run.txt`）：10 of 10 ok。** 每一行印出正確版與突變版兩個值：
+**驗收控制（`verify/controls_run.txt`）：13 of 13 ok。** 每一行印出正確版與突變版兩個值：
 
 | id | 正確版 | 突變版 |
 |---|---|---|
 | K1–K5a | 五個 selftest 都 exit 0（各自內含必須失敗的壞輸入）；K2 的 `lab_deck.py --selftest` 含場館版型、作者群一行、關聯頁與 L14 的雙側控制（極簡版沒有 Key point 條與關聯頁、完整版有；L14 對乾淨簡報 PASS、對印了口號的極簡頁與缺關聯頁的完整版 WARN），v1.2.0 多了 survey 頁（`survey-gate-two-sided`：L15 對乾淨 PASS、對缺頁的完整版與帶頁的極簡版 WARN；`survey-numbers-two-sided`：L16），其中 5 個 L13 範本封面控制印 SKIP；K3 的 `build.py selftest` 多了逐步說明區塊的壞輸入（引用圖上不存在的 id、不可達的步驟、非 SVG 圖等）與圖檔變動 → stale 的控制，需要 Node.js | — |
 | K5b | paper-distill 單元測試 51 passed | — |
+| K5c、K5d | `survey.py`、`deck_extract.py` 的自測 exit 0（各自內含必須被拒收或必須讀不到的壞輸入） | — |
 | K6 | verify_run：V2 PASS，0 FAIL | 結論引句加上捏造字 → V2 WARN「not found verbatim」 |
 | K7a | verify_story exit 0，V2 無 FAIL | 清空 `axis.entry_point.why` → exit 2，V2 FAIL |
 | K7b | verify_story V11 無 FAIL | 偏移第 1 列引句加字 → exit 2，V11 FAIL |
 | K8 | 示範論文文字層 sha256 `47a2aa796d1f7327` | 重新產生 → 同一個值 |
+| K9 | 多篇比較示範：重產的內容檔和出貨的一模一樣，沒有 WARN | 比較表一個數字改成來源沒有的 77 → WARN INV-S3 點名那個數字 |
 
 K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位），控制項當場判 MISMATCH，改成 V2 真正比對的
 `paper_says.conclusion_quote` 後才通過。這次失敗沒有被吞掉，就是控制項本身會報錯的證據。
 
-**示範成果（`examples/library/Placeholder2026_wax-delay-bridges/`，v1.0.x 的產物、v1.1.0 與 v1.2.0 都沒有重產）**，作者 session 以外由維護者重跑：
+**示範成果（`examples/library/Placeholder2026_wax-delay-bridges/`）**：說明頁、檢查閘紀錄與簡報在 v1.3.0 重產；審計內容（`cards.json`）與故事內容（`story.json`）仍是 v1.0.x 寫的，只有一格簡報文字改短（見下）：
 
 - `verify_run.py`：VERIFY PASS，0 FAIL、0 WARN；學習紀錄 67 個出處標籤、13 個詞彙。
 - `render_story.py`：RESULT PASS，0 FAIL、0 WARN（`story-gates.txt`）。重點數字：主軸 5 項、故事線 7 段、邏輯鏈 4 環；
   19 句引句逐字找到；11 / 11 章節圖表被引用；十種偏移徵兆中 5 種找到（7 列）、5 種宣告 none；key point 5 個角色全部綁定。
 - `verify_story.py`：VERIFY PASS，0 FAIL；why-density 33。
-- `lab_deck.py --base blank`：17 張投影片（封面、15 頁內容、Thanks），L1–L9、L11 PASS；L10 未跑（見下方「不宣稱」）。
+- `lab_deck.py --base blank --render`：18 張投影片（v1.0.x 是 17 張，多了一頁關聯頁，內容是「沒有資料」），L1–L11、L14 PASS，L13、L15 SKIP（空白底沒有範本、沒有給 survey）。
+  L10（用 PowerPoint 實際量版面）是第一次在示範簡報上跑：第 6 頁一格文字超出框 0.1 吋，判 FAIL；把那一格從「Repeatable delay set by length」改成「Delay set by length」後 PASS。
+- `story_explainer.py --survey`（`examples/survey-demo/`）：build PASS，比較表的每個數字都在來源裡；一格量的是另一種量，頁面印「不同量」。
 - 圖說檢查：控制組 ok，5 個圖說全部通過；裁圖 4 張 PASS，Table 1 是純文字表格，沒有可裁的圖（crop 記為 ERROR，屬預期）。
 - 示範論文刻意埋的四個缺口，審計都抓到：摘要「最長 15 分鐘」vs 實測最大 612 秒；「各種濕度都穩定」只測 23 °C／45 % RH；
   糖障壁比較借自作者自己的舊文；兩步驟檢測 n = 3（摘要寫 doubles，實為 1.8 倍）。另外抓到一個沒刻意埋的：
@@ -68,11 +72,11 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 | 學習紀錄至少 15 個出處標籤 | 程式強制（WARN） | `verify_run.py:270`（V6） |
 | 裁圖不得裁壞（已知壞樣本必須被擋） | 程式強制（雙側） | `paper-distill/scripts/crop.py:98`、`crop.py:102` |
 | 圖說截斷檢查 | 程式強制（雙側） | `paper-distill/scripts/ingest.py:237` |
-| 投影片 4:3、全英文、最後一頁是 Thanks | 程式強制（FAIL） | `paper-story/scripts/lab_deck.py:1326`（L1）、`lab_deck.py:1328`（L2）、`lab_deck.py:1345`（L4） |
+| 投影片 4:3、全英文、最後一頁是 Thanks | 程式強制（FAIL） | `paper-story/scripts/lab_deck.py:1367`（L1）、`lab_deck.py:1369`（L2）、`lab_deck.py:1386`（L4） |
 | Result 數字附呈現形式規定的條件、Conclusion 的作者形容詞附數字、每個呈現形式欄位有圖或宣告缺席（`story@7`） | 程式強制（WARN） | `render_story.py:344`（S21）、`:385`（S22）、`:406`（S23）；`verify_story.py` 轉成 V24–V26 |
-| survey 選文頁與比較頁依場館版型出現（完整版有、極簡版放備忘稿） | 程式強制（WARN） | `lab_deck.py:1387`（`survey_gate`，L15） |
-| 比較表的數字出現在該篇的 story.json | 程式強制（WARN） | `lab_deck.py:1375`（`survey_numbers_gate`，L16） |
-| 投影片文字不超出框、標題一行（PowerPoint 量測） | 程式強制（需 `--render`） | `lab_deck.py:1543`（L10） |
+| survey 選文頁與比較頁依場館版型出現（完整版有、極簡版放備忘稿） | 程式強制（WARN） | `lab_deck.py:1428`（`survey_gate`，L15） |
+| 比較表的數字出現在該篇的 story.json | 程式強制（WARN） | `lab_deck.py:1416`（`survey_numbers_gate`，L16） |
+| 投影片文字不超出框、標題一行（PowerPoint 量測） | 程式強制（需 `--render`） | `lab_deck.py:1584`（L10） |
 | 倒著讀（結論→摘要→圖→前言→方法） | 流程規則 | `paper-distill/SKILL.md` |
 | 圖的內容從圖本身讀，不從圖說抄 | 流程規則（裁圖品質由 crop gate 擋，讀法本身不判） | `paper-distill/references/` |
 | 自建基準標 self-eval；只有正面實驗時機制主張最多到 hypothetical | 流程規則 | `paper-distill/references/claim-audit.md` |
@@ -85,15 +89,17 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 
 - 不宣稱關聯層在這個 repo 裡跑過真實資料：research graph（`rg.py`）沒有出貨，自測用替身回應驗證場館版型、作者群一行與關聯頁；
   沒有圖資料庫時整層只會印「庫內無資料」，這個狀態有控制項覆蓋，有資料的狀態只由替身覆蓋。
-- 不宣稱示範成果展示新功能：`examples/` 的簡報與說明頁是 v1.0.x 產的，沒有關聯頁、作者群一行、survey 頁、呈現形式欄位或逐步說明區塊；v1.1.0、v1.2.0 都沒有重產它。示範的 `story-gates.txt` 是 S21–S23 出現之前產的，沒有這三列；K7 只證明 `verify_story.py` 在示範 story.json（`story@6`）上 exit 0。
+- 不宣稱示範成果展示所有功能：示範的 `story.json` 還是 `story@6`，所以 S21–S23（呈現形式）在 `story-gates.txt` 是 SKIP；關聯頁只有「沒有資料」的狀態；一篇一頁的簡報與它的側欄只有自測案例，沒有示範檔。
+- 不宣稱說明頁新外觀在所有瀏覽器都一樣：截圖與量測都只用 Chromium；表格短欄的最小寬度沒有在 Firefox、Safari 或列印時看過。
+- 不宣稱詞庫引用（`explainer/4` 的 `ref`）在這個 repo 能用：讀取器沒有出貨；這裡驗過的只有「沒有讀取器時一般詞彙照常、`ref` 報錯」。
 - 不宣稱呈現形式登錄表的草稿形式（`empirical-data`、`ml-pipeline`）被驗證過：登錄表自己寫明第一次真跑才算校準；這個 repo 沒有用任何真實論文跑過任何一種形式（只有虛構示範論文，`story@6`）。
 - 不宣稱逐步說明區塊在真實網站裡跑過：`HOSTS.md` 是原作者環境的接口規範，這個 repo 只跑 `build.py selftest` 的範例與壞輸入；播放器檔案的上游比對（AssetVault）同樣是 UNDETERMINED。
 - L13 的五個範本封面自測控制在空白底上印 SKIP（沒有範本可比），所以「封面不留範本殘餘」在這個 repo 只有程式路徑被跑過，
   沒有被範本資料驗證過。
-- v1.2.1 的乾淨環境：`verify/fresh_clone_run.txt` 最前面四次從乾淨 clone（commit 084ee4c）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok、
+- v1.2.1 的乾淨環境：同一檔接下來四次從乾淨 clone（commit 084ee4c）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok、
   拿掉 `node` 時 K3 明確失敗（9 of 10，`MISSING DEPENDENCY: Node.js on PATH`）；模擬沒有 `cmd` 的主機時 K5b 為 50 passed、1 skipped，10 of 10 ok，
   同一模擬在 v1.2.0 是 K5b 1 failed（9 of 10）。這是在 Windows 上的模擬，不是 Linux 實跑；Linux 上的修正結果要等外部冷跑確認。
-- v1.2.0 的乾淨環境：`verify/fresh_clone_run.txt` 接下來五次從乾淨 clone（commit 65f7724）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok；
+- v1.2.0 的乾淨環境：同一檔再接下來五次從乾淨 clone（commit 65f7724）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok；
   把 `node` 從 PATH 拿掉時 K3 明確失敗（9 of 10，其餘九項 ok），失敗原因是 `build.py selftest` 自己印出的 `walkthrough: node is needed to check walkthrough data (the player model runs in node); install Node.js`（`common/walkthrough.py` 的原文）；
   擋掉 `jsonschema` 時 K1、K2、K3 失敗（7 of 10），擋掉 `playwright` 時 K2、K3、K4 失敗（7 of 10）。這三個必要依賴缺任何一個都是明確失敗，不是通過。擋依賴的工具是維護者本機的發版工具，不在這個 repo 裡。
 - v1.1.0 的乾淨環境不是全綠：同一檔的後半段記了五次從乾淨 clone、空 HOME 的跑法。擋掉 PowerPoint 後 10 of 10 ok；
@@ -102,8 +108,7 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 - 不宣稱審計結論正確：腳本只證明「有寫、有出處、引句是原文」，不證明判斷是對的。
 - 不宣稱在 Windows 以外能跑；macOS / Linux 未實測。
 - 不宣稱在真實論文上的表現：這個 repo 只附虛構論文的成果；原作者在真實論文上的評估資料沒有出貨（有版權與個資問題）。
-- `--render`（L10，用 PowerPoint 實際量文字是否溢出框）這次發版沒有跑；示範簡報只過了 python-pptx 能判的 L1–L9、L11。
-  投影片在 PowerPoint 裡實際長什麼樣，是人工驗收 A 必驗第 3 項。
+- L10 只量文字有沒有超出框、標題有沒有換行；投影片在 PowerPoint 裡好不好看，仍是人工驗收 A 必驗第 3 項。
 - 說明頁與簡報的外觀沒有被任何檢查閘「證明好看」：版面量測只量溢出與填滿度，外觀由人看過才算數。
 - carriers selftest 的上游素材比對（asset comparison）在沒有原作者 AssetVault 時是 UNDETERMINED，不是 PASS。
 - 示範論文的文字層、頁圖由 `make_paper.py` 產生；K8 只比對文字層 sha256，不比對 PDF 位元組（PDF 內含時間戳記）。

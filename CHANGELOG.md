@@ -3,7 +3,51 @@
 All notable changes to this repository. Versions follow semantic versioning: minor = new capability,
 patch = fix.
 
+## [1.3.0] - 2026-12-22
+
+New capability: page looks, slide-only papers in a survey, a deck reader and a side column. The shipped files move to origin
+commit `5b116df2b` (25 files of `reference-impl/` changed against v1.2.0, the last published version, and 10 added).
+
+### Added
+
+- Carriers: two page looks for `html-explainer`. `article` (new default, on a rice-paper ground) and `plain` (the look of
+  v1.2.x); `build.py build --look plain|article [--ground xuan|grid|none]`, default in `look.json`. A page rebuilt in place
+  keeps the look its stamp records.
+- Carriers: `explainer/4`, a glossary row may carry `ref`, the id of an entry in an outside term store. The store reader is not
+  shipped: `common/termref.py` builds ordinary rows and refuses a `ref` row with an error that names the missing reader.
+- Carriers: a metric value written in plain digits rolls in when it is scrolled into view; the page text never changes.
+- `paper-story`: `survey@2` adds `slide_sources`, papers known only from someone's slides. The survey page marks them `*` and
+  says they were not deep-read; `lab_deck.py` refuses a survey that has them; `story_explainer.py --survey` WARNs on a
+  comparison number that no source holds (INV-S3).
+- `paper-story`: `scripts/deck_extract.py` reads someone else's deck into per-slide JSON, tables inside
+  `mc:AlternateContent` and Office Math text included.
+- `paper-story`: with more than three tiles a ten-papers page stacks the rest in a right column beside a 6.5 in table
+  (`references/formal-deck.md` §6); three tiles or fewer keep the layout of v1.2.x.
+- Page-fill gate: WARN `defect_squeezed_text_block`, text that a long neighbour squeezes to a few characters per line, with a
+  known-bad and a known-good fixture.
+- `examples/survey-demo/`: a fictional three-paper comparison (one deep-read run, two slide-only papers).
+- README pictures of the survey page and the walkthrough block.
+- `verify/run_controls.py`: K5c (`survey.py`), K5d (`deck_extract.py`) and K9 (the survey demo, two-sided). The self-tests of
+  K1–K5 run side by side.
+
+### Fixed
+
+- Carriers: a short table column holding Chinese text no longer breaks after every character beside a long column.
+- Carriers: long links in the references wrap, and a long term no longer squeezes its definition in the quick-reference rail.
+- `paper-story`: the density step no longer ends a clause after `Fig.` or `ca.`, or inside brackets; surnames keep their
+  particles (`van der Waals`).
+- Page-fill gate: a row of mixed font sizes is no longer read as a second line.
+- Example deck, slide 6: one goal text ran 0.1 in over its box in PowerPoint (gate L10, run on the example for the first time).
+
+### Changed
+
+- The example run (`paper-explainer.*`, `story-gates.txt`, `lab-deck.pptx`) and every README picture are rebuilt with this
+  version. The deck now has 18 slides (a Relations slide that says there is no data).
+- Declared edits: E14 shrank, E15, E16, E17, R12 and R13 are new (`docs/BUILD-SPEC.md` §9).
+
 ## [1.2.1] - 2026-12-11
+
+Cut but never published; its fixes reach readers with v1.3.0.
 
 Fixes only, so a patch. The shipped files move to origin commit `5803604` (three files of `reference-impl/`
 changed against v1.2.0, none added).

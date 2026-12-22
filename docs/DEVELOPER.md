@@ -10,20 +10,21 @@ paper-survey-kit/
 ├── README.md / README.en.md       宣傳頁（中文為主、英文鏡像）
 ├── AGENTS.md / llms.txt           給 agent：事實區在前，安裝步驟在後；llms.txt 是機器索引
 ├── docs/
-│   ├── BUILD-SPEC.md              契約（英文）：讀法、故事、資料夾、檢查閘、驗收 K1–K8、環境調整、宣告修改
+│   ├── BUILD-SPEC.md              契約（英文）：讀法、故事、資料夾、檢查閘、驗收 K1–K9、環境調整、宣告修改
 │   ├── EVIDENCE.md                實測數字、規則來源、強制對照表（Enforcement map）、不宣稱的事
 │   ├── DEVELOPER.md               本檔
 │   └── assets/                    README 圖片 + build_assets.py（重產所有圖）+ src/（圖的原始頁）
 ├── reference-impl/                原始碼的位元組副本（佈局同 ~/.claude，相對路徑可解析）
 │   ├── skills/paper-distill/      證據審計：ingest、probe、glossary、crop、units、verify_run、library
-│   ├── skills/paper-story/        敘事重建：render_story（S1–S23）、story_explainer、verify_story（V1–V26）、lab_deck（L1–L16，--venue default|lab-meeting，--survey）、survey（survey.json 讀取，說明頁與簡報共用）、relations（人物與關聯，讀 rg.py；沒有就印「庫內無資料」）、lab_base；story@7 的呈現形式登錄表在 references/presentation-profiles.md
-│   ├── tools/carriers/            內容檔 → 蓋章的 HTML / PPTX（html-explainer、pptx-explainer）；explainer/3 的逐步說明區塊（common/walkthrough.py + vendor/step-player/）；HOSTS.md 網站端接口規範
+│   ├── skills/paper-story/        敘事重建：render_story（S1–S23）、story_explainer、verify_story（V1–V26）、lab_deck（L1–L16，--venue default|lab-meeting，--survey）、survey（survey.json 讀取，說明頁與簡報共用）、deck_extract（把別人的簡報讀成每頁欄位）、relations（人物與關聯，讀 rg.py；沒有就印「庫內無資料」）、lab_base；story@7 的呈現形式登錄表在 references/presentation-profiles.md
+│   ├── tools/carriers/            內容檔 → 蓋章的 HTML / PPTX（html-explainer、pptx-explainer）；explainer/3 的逐步說明區塊（common/walkthrough.py + vendor/step-player/）；explainer/4 的詞庫引用（common/termref.py，讀取器沒有出貨）；look.json 決定說明頁外觀；HOSTS.md 網站端接口規範
 │   ├── tools/page-fill-gate/      量頁面填滿度
 │   ├── tools/blank-space-gauge/   只有 layouts.json（填滿檢查的固定畫布類別讀它）
 │   └── hooks/_lib/                roots.py / tree.py / hosts.py：機器根目錄
 ├── examples/
 │   ├── fictional-paper/           make_paper.py → 虛構論文 paper.pdf（含刻意的證據缺口）
-│   └── library/Placeholder2026_wax-delay-bridges/   在虛構論文上完整跑一次的成果
+│   ├── library/Placeholder2026_wax-delay-bridges/   在虛構論文上完整跑一次的成果
+│   └── survey-demo/               虛構的三篇比較：survey.json、papers.json（只看過簡報的兩篇）→ survey-explainer.html
 └── verify/                        run_controls.py（雙側驗收）、host.toml、紀錄檔、未出貨路徑清單
 ```
 
@@ -70,6 +71,8 @@ sequenceDiagram
 | 讀論文的方法（倒著讀、出處標籤、判定詞） | `reference-impl/skills/paper-distill/SKILL.md` 與 `references/` |
 | 主軸、故事線、偏移的十種徵兆、key point | `reference-impl/skills/paper-story/SKILL.md` 與 `references/` |
 | 說明頁的版面 | `reference-impl/tools/carriers/html-explainer/`（改載體，所有產出一起變；不要手改 HTML） |
+| 說明頁的外觀（文章版／原本的樣子） | `reference-impl/tools/carriers/html-explainer/look.json`；單次用 `build.py build --look plain`；原地重建會沿用舊頁記錄的外觀 |
+| 收進只看過簡報的論文 | `scripts/deck_extract.py` 把簡報讀成 `deck-extract@1`，照它寫成 `papers.json`（沒有自動轉換），再由 `survey.json` 的 `slide_sources` 指過去（`survey@2`）；寫好的樣子在 `examples/survey-demo/` |
 | 正式簡報的版面規則 | `reference-impl/skills/paper-story/scripts/lab_deck.py`、`references/formal-deck.md` |
 | 另一種論文（綜述、資料型）怎麼排圖與表 | `reference-impl/skills/paper-story/references/presentation-profiles.md`（呈現形式登錄表：`device`、`review`、`generic` 是 live；`empirical-data`、`ml-pipeline` 是草稿，第一次真跑才算校準） |
 | 多篇 survey 的選文頁與比較頁 | `reference-impl/skills/paper-story/assets/survey.schema.json`、`scripts/survey.py`、`references/formal-deck.md` §7 |
@@ -113,13 +116,14 @@ python -X utf8 verify/run_controls.py <一個新的空資料夾>
 - 只在 Windows 實測；字型不同時頁面量測數字可能略有差異。
 - PyMuPDF 是 AGPL-3.0（或商業授權），散布你做的東西前要確認授權相容。
 - **依賴與乾淨環境的實測**（[`verify/fresh_clone_run.txt`](../verify/fresh_clone_run.txt)）：從乾淨 clone、HOME 指到空資料夾，
-  擋掉 PowerPoint（pywin32）後 10 of 10 ok；擋掉 `jsonschema`（v1.2.0 重跑：K1、K2、K3 失敗）或 `playwright`（K2、K3、K4 失敗）時控制項會明確失敗而不是通過，
-  所以這兩個是必要依賴，只有 PowerPoint 是選用。v1.2.0 加了第三個必要依賴 Node.js：把 `node` 從 PATH 拿掉後，乾淨 clone 的 K3 明確失敗（9 of 10，其餘九項 ok；`build.py selftest` 自己印出 `walkthrough: node is needed ...; install Node.js`），依賴齊全與擋掉 PowerPoint 各為 10 of 10。在有裝 PowerPoint 的機器上把 USERPROFILE 指到空資料夾時，K2 的 PowerPoint 案例
+  擋掉 PowerPoint（pywin32）後 13 of 13 ok（v1.3.0）；擋掉 `jsonschema`（v1.2.0 重跑：K1、K2、K3 失敗）或 `playwright`（K2、K3、K4 失敗）時控制項會明確失敗而不是通過，
+  所以這兩個是必要依賴，只有 PowerPoint 是選用。v1.2.0 加了第三個必要依賴 Node.js：把 `node` 從 PATH 拿掉後，乾淨 clone 的 K3 明確失敗（v1.3.0 為 12 of 13，其餘十二項 ok；`build.py selftest` 自己印出 `walkthrough: node is needed ...; install Node.js`），依賴齊全與擋掉 PowerPoint 各為 10 of 10。在有裝 PowerPoint 的機器上把 USERPROFILE 指到空資料夾時，K2 的 PowerPoint 案例
   曾有一次無法開檔、整個 selftest 中斷（9 of 10），原因沒有查清，之後在同樣條件下沒有重現（run 5 為 10 of 10）。
   修正後，PowerPoint 開檔失敗之類的 COM 錯誤一律讓那幾個案例印 SKIP，不再讓 selftest 中斷。
 - **關聯層需要 research graph，這個 repo 沒有附。** `relations.py` 透過 `rg.py --json paper|relate` 讀人物、研究群與論文關聯；
   找不到 `rg.py`（或設 `PAPER_STORY_RG=off`）時回報 `unavailable`，說明頁的「人物與關聯」與完整版簡報的關聯頁照常出現，
-  內容是「庫內無資料」加原因，作者群那一行也不會編造。要啟用就提供自己的 `rg.py`，回答同樣兩個 JSON 查詢。示範成果是 v1.0.x 產的，沒有關聯頁。
+  內容是「庫內無資料」加原因，作者群那一行也不會編造。要啟用就提供自己的 `rg.py`，回答同樣兩個 JSON 查詢。示範成果的關聯頁就是這個狀態。
+- **詞庫引用需要讀取器，這個 repo 沒有附。** `explainer/4` 的詞彙可以寫 `ref` 指到外部詞庫；沒有讀取器時一般詞彙照常產頁（印一行 INFO），有 `ref` 的那一列會停下來並說缺什麼。
 - **`--venue lab-meeting` 是極簡的一頁式版型，哪個場合要用它由你決定**（原作者只用在自己的實驗室例會）；單篇簡報在這個版型下只是少了關聯頁，
   還沒有為它定義更小的版型。五個 L13 封面殘餘的自測控制需要範本封面，空白底沒有範本，所以印 SKIP（不是通過，也不是失敗）。
 - 文件裡的 `<PAPER_HOME>`、`<NOTES_VAULT>`、AssetVault、Retort & Rove 是原作者環境的名稱，只說明規則從哪來，不是依賴。
@@ -129,13 +133,14 @@ python -X utf8 verify/run_controls.py <一個新的空資料夾>
 ### A 必驗
 
 1. 打開 `examples/library/Placeholder2026_wax-delay-bridges/paper-explainer.html`：首屏看得出這篇論文在做什麼、key point 是什麼。
-2. 說明頁的偏移表：每一列都有原文引句，且「摘要寫最長 15 分鐘、內文最大 612 秒」這個缺口有被列出。
-3. 用 PowerPoint 打開 `lab-deck.pptx`：白底、沒有任何團體標誌或人名，標題不換行、沒有文字超出框。
+2. 說明頁的偏移表：「摘要寫最長 15 分鐘、內文最大 612 秒」這個缺口有被列出，每一列都寫明在哪裡、為什麼要緊（原文引句在 `story.json` 的 `drift[].quote`）。
+3. 用 PowerPoint 打開 `lab-deck.pptx`：白底、沒有任何團體標誌或人名，標題不換行、沒有文字超出框；第 4 頁關聯頁寫的是「沒有資料」。
 4. 在乾淨 clone 跑 `verify/run_controls.py`，每行都是 `-> ok`。
 5. 照 AGENTS.md 的安裝表裝到另一台機器的 `~/.claude`，對一篇自己的論文說「深讀這篇」，確認 skill 會被叫起來。
 
 ### B 體驗
 
+0. 說明頁的新外觀（宣紙底文章版）讀起來舒不舒服；想比較舊外觀，用 `build.py build --look plain` 重建示範頁（只改 `look.json` 不會動到已經產過的頁面）。
 1. 說明頁在手機寬度下仍是單欄可讀。
 2. 滑過術語時有說明卡。
 3. 正式簡報的講稿（備忘稿）讀起來像在講話，不像在念摘要。
@@ -149,8 +154,8 @@ python -X utf8 verify/run_controls.py <一個新的空資料夾>
 python -X utf8 docs/assets/build_assets.py
 ```
 
-它從 `docs/assets/src/*.html` 與示範成果的 `paper-explainer.html`、`source/pages/p001.png` 截圖，
-產生 `docs/assets/` 裡所有 PNG。圖內標籤是繁體中文（社群卡為英文）。不要手改圖片。
+它從 `docs/assets/src/*.html`、示範成果的 `paper-explainer.html` 與 `source/pages/p001.png`、`examples/survey-demo/survey-explainer.html`，
+以及當場用 `build.py` 產的載體範例頁截圖，產生 `docs/assets/` 裡所有 PNG（因此也需要 Node.js）。圖內標籤是繁體中文（社群卡為英文）。不要手改圖片。
 
 流程圖（`src/pipeline.html`）的線條由具名錨點算出、只走水平與垂直，箭頭尖端落在框邊。頁面自己量每條線
 （`window.__edgeCheck`）；腳本截圖前先載入故意縮短一條線的壞樣本（`#control-short`，必須報錯），

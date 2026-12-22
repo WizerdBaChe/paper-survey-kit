@@ -18,8 +18,8 @@
   no copyrighted paper is reproduced. Three control fixtures the code reads are excerpts of one CC BY 4.0
   open-access paper (`THIRD_PARTY_NOTICES.md`).
 - **Network and side effects:** no network calls by the scripts; `playwright` starts a local headless
-  Chromium for page measurement and screenshots; generated pages link Google Fonts (fetched by the browser
-  that opens them); `lab_deck.py --render` drives PowerPoint through COM (Windows, only when asked). The
+  Chromium for page measurement and screenshots; a page made from `deck-shell.html` links Google Fonts
+  (fetched by the browser that opens it), the explainer pages do not; `lab_deck.py --render` drives PowerPoint through COM (Windows, only when asked). The
   acceptance script copies `reference-impl/` and the example run into a scratch folder, mutates and deletes it.
 - **If you only read and do not execute:** read `docs/EVIDENCE.md`, then `verify/controls_run.txt` as the
   result record, then the worked run `examples/library/Placeholder2026_wax-delay-bridges/` (its
@@ -41,7 +41,8 @@ builders are in `docs/DEVELOPER.md` (Traditional Chinese).
 3. `reference-impl/skills/paper-distill/SKILL.md`, then `reference-impl/skills/paper-story/SKILL.md` and the
    references each one names for the node you are on. These are the working originals, laid out like the
    origin's `~/.claude` so relative paths resolve. Adapt, do not paste wholesale.
-4. `examples/library/Placeholder2026_wax-delay-bridges/` — what a finished run looks like.
+4. `examples/library/Placeholder2026_wax-delay-bridges/` — what a finished run looks like; `examples/survey-demo/` — a
+   multi-paper comparison built from that run and two papers known only from slides (all fictional).
 
 ## First actions (do these before proposing any change)
 
@@ -93,7 +94,14 @@ Set `PAPER_DISTILL_HOME` to the folder that will hold the paper library.
   A slot the paper lacks is declared in `slots_missing[]`, never filled with another figure; do not relax S21–S23 to
   make a paper fit.
 - `lab_deck.py --survey` / `story_explainer.py --survey` read `assets/survey.schema.json` (reader: `scripts/survey.py`).
-  The example run has no survey pages (it was built before them).
+  Under `survey@2` a paper known only from someone's slides goes into `slide_sources`: the survey page marks it `*` and
+  the deck refuses it. Do not move such a paper into `runs[]` to get a slide; deep-read it first.
+  `scripts/deck_extract.py` reads the slides into `deck-extract@1` JSON, which is NOT a `slide_sources` file: write
+  `papers.json` (`{"papers": [...]}`, one object per paper) from it; `examples/survey-demo/papers.json` is the shape.
+- The explainer page has two looks (`tools/carriers/html-explainer/look.json`: `article`, the default, or `plain`; read for new pages only, an
+  existing page keeps its look unless rebuilt with `build.py build --look`). Which one
+  your user gets is a taste decision: show both, do not choose for them.
+- A glossary row with `ref` (`explainer/4`) needs a term-store reader that is not shipped; keep the error that says so.
 - The skills write Traditional Chinese for class-A output; changing the language is a content decision for
   your user, not a code change.
 

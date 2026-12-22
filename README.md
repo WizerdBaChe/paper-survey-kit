@@ -17,7 +17,7 @@
 
 [看範例](#一眼看懂) · [快速開始](#快速開始交給你的-agent) · [運作流程](#運作流程) · [開發者文件](docs/DEVELOPER.md) · [給 agent 的入口](AGENTS.md) · [版本紀錄](CHANGELOG.md)
 
-<img src="docs/assets/hero.png" alt="左邊是一篇虛構論文的第一頁，標題是 Wax Delay Bridges for Timed Reagent Release in Paper Microfluidics；箭頭指向右邊這套工具產生的說明頁，畫面是偏移表，七列各寫作者說過頭的地方、原文與為什麼要緊。下方標籤指出第一列：摘要寫最長 15 分鐘，實測最大只有 612 秒。" width="960">
+<img src="docs/assets/hero.png" alt="左邊是一篇虛構論文的第一頁，標題是 Wax Delay Bridges for Timed Reagent Release in Paper Microfluidics；箭頭指向右邊這套工具產生的說明頁，畫面是偏移表的前兩列，每列寫出在哪裡、哪一種、偏離了什麼、為什麼要緊。下方標籤指出第一列：摘要寫最長 15 分鐘，實測最大只有 612 秒。" width="960">
 
 <sub>上圖由 <code>docs/assets/build_assets.py</code> 從示範成果直接截圖產生。示範論文是虛構的（作者、期刊、數據都是編的），圖內標籤為繁體中文。</sub>
 
@@ -41,17 +41,35 @@
 <td width="50%" valign="top">
 
 **偏移表：作者說過頭的地方**<br>
-<sub>每列一種徵兆、一句原文引句、一個出處；引句由腳本逐字比對論文全文</sub>
+<sub>每列寫明在哪裡、哪一種徵兆、偏離了什麼、為什麼要緊；原文引句存在 <code>story.json</code>，由腳本逐字比對論文全文</sub>
 
-<img src="docs/assets/explainer-drift.png" alt="說明頁的偏移段落，表格列出摘要與內文數字不符、只測一種濕度卻說在各種濕度下都穩定、基準數字借自別篇文獻等偏移，每列附原文引句與頁碼" width="100%">
+<img src="docs/assets/explainer-drift.png" alt="說明頁的偏移表，欄位是位置、種類、偏離了什麼、為什麼要緊；看得到的四列是最長延遲寫過頭、只測一種濕度卻說各種濕度都穩定、1.8 倍寫成加倍、機制只有形狀像的證據" width="100%">
 
 </td>
 <td width="50%" valign="top">
 
-**key point：可以搬走的邏輯**<br>
-<sub>一句不含材料名、不含數字的口號，加上每個角色在這篇的對應與每一環的依據</sub>
+**邏輯鏈：key point 為什麼站得住**<br>
+<sub>可以搬走的邏輯拆成一步一步，每一步附依據、限制與出處</sub>
 
-<img src="docs/assets/explainer-logic.png" alt="說明頁的邏輯抽取段落，上方是一句抽象化的 key point，下方是角色對應表與邏輯鏈，每一環附依據與出處" width="100%">
+<img src="docs/assets/explainer-logic.png" alt="說明頁的邏輯鏈段落，key point 拆成四步，每一步寫做了什麼、為什麼成立、限制在哪裡，並附頁碼；左側是章節列表，右側是本節重點" width="100%">
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**多篇比較：沒深讀的不會混進來**<br>
+<sub>只看過簡報的論文標 `*`；量的東西不同就寫「不同量」，不並排數字</sub>
+
+<img src="docs/assets/survey-comparison.png" alt="多篇比較頁的總表，三篇虛構論文比較多加了什麼、延遲與延遲變異；其中兩篇標星號，下方說明它們只根據簡報整理、沒有深讀，有一格寫不同量" width="100%">
+
+</td>
+<td width="50%" valign="top">
+
+**逐步說明：同一張圖一步一步走**<br>
+<sub>說明頁可以放的互動區塊；這張是頁面產生器自己的範例頁</sub>
+
+<img src="docs/assets/walkthrough.png" alt="說明頁裡的逐步說明區塊，一張有內容檔、檢查、關卡、成品四格的流程圖停在第一步，下方有上一步、播放、下一步按鈕與這一步的說明" width="100%">
 
 </td>
 </tr>
@@ -62,7 +80,7 @@
 把下面這段貼給 Claude Code（或其他能讀檔、跑 Python 的 agent）：
 
 ```text
-請讀 https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.2.1 （固定在 tag v1.2.1，不要用 main）裡的 AGENTS.md，照它的步驟：
+請讀 https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.3.0 （固定在 tag v1.3.0，不要用 main）裡的 AGENTS.md，照它的步驟：
 1. 先跑 verify/run_controls.py，把結果和 verify/controls_run.txt 對照後告訴我；
 2. 列出 BUILD-SPEC §8 裡哪些路徑要對應到我的環境，等我確認；
 3. 確認後把兩個 skill 和它們需要的工具裝進我的 ~/.claude。
@@ -91,24 +109,18 @@ flowchart LR
   E -. 明確要求才做 .-> I[正式簡報 PPTX<br/>空白底 L1–L16]
 ```
 
-## 這版有什麼（v1.2.1）
+## 這版有什麼（v1.3.0）
 
-- **修正：在 Linux 上 paper-distill 的單元測試會報錯而不是略過**（外部在 Ubuntu 24.04 冷跑時找到）：需要 Windows `cmd` 的那個 junction 測試，在沒有 `cmd` 的系統上現在會略過。
-- **修正：說明頁的 S11 覆蓋檢查**遇到沒有頁碼的文字段（`"page": null`）會中斷；現在只用節號或標題判斷它有沒有被引用，不再補一個假的第 1 頁。`§16–§22`、`Figs. 2–4` 這類範圍寫法會展開成範圍內的每一節／每一張圖；不像範圍的尾巴（破折號、倒過來的 `Table 2-1`、`Fig. 12-13.5 mm` 這種小數、`14A`、`14th`、`14-fold`）只算第一個號碼。
-- `verify/run_controls.py` 缺 chromium 或 Node.js 時，會印出 `MISSING DEPENDENCY: <缺什麼>`，不再和真正的缺陷一樣只印 `MISMATCH`（仍算沒通過）。
+- **說明頁換了新外觀。** 預設是宣紙底的文章版：左邊章節、右邊本節速查、中間固定閱讀寬度。想要原本的樣子，把 `tools/carriers/html-explainer/look.json` 的 `look` 改成 `plain`，之後新產的頁面就是舊外觀；已經產過的頁面會沿用自己的外觀，用 `build.py build --look plain` 換。
+- **多篇比較可以收「只看過別人簡報」的論文。** `survey@2` 的 `slide_sources` 收這種論文，說明頁標 `*` 並寫明沒有深讀，正式簡報直接拒收。
+  新的 `deck_extract.py` 把別人的簡報讀成每頁的文字與表格（含 PowerPoint 包起來的表格與公式），你或 agent 再照它寫成這種論文的清單 `papers.json`。寫好的樣子看 [`examples/survey-demo/`](examples/survey-demo/)。
+- **一篇一頁的簡報放得下更多圖。** 超過三格時，前三格留在上方，其餘疊在右側，表格縮窄讓位；三格以內版面不變。
+- **詞彙可以引用外部詞庫**（`explainer/4` 的 `ref`）。詞庫讀取器**不在這個 repo 裡**：一般詞彙照常產頁，用到 `ref` 會明確報錯。
+- **修正：** 表格的短欄不再被擠成一字一行；簡報表格切句不再斷在 `Fig.`、`ca.` 或括號裡；`van der Waals` 這類兩個字以上的姓氏不再只剩最後一個字；頁面填滿檢查會警告被長標題擠成直條的文字。
+- **示範成果與配圖全部用這版重產。** 示範簡報也第一次用 PowerPoint 實際量過版面，量出一格文字超出框，已經修好。
 
-v1.2.0：
-
-- **每篇論文宣告一種呈現形式（presentation profile）**：`story@7` 的 `presentation.profile`（`device`、`review`、`generic` 三種可用，`empirical-data` 與 `ml-pipeline` 是草稿）
-  決定圖的順序、表格標籤、結果數字要附的條件與證據標籤；這篇沒有的欄位要寫進 `slots_missing[]` 並說明原因，不拿別張圖湊數。
-  新檢查閘 S21–S23（對應 V24–V26）查這三件事。
-- **多篇 survey 的選文頁與比較頁**：`lab_deck.py --survey` / `story_explainer.py --survey` 讀 `assets/survey.schema.json`；
-  完整版簡報在封面後加「選文」頁、在最後一篇後加「比較」頁，極簡版把兩者放進講者備忘稿（L15）；比較表裡的數字必須出現在該篇的 `story.json`（L16）。
-- **說明頁載體多了逐步說明區塊**：`explainer/3` 的 `walkthrough` 是一張 SVG 加每一步改圖上狀態的資料，附播放器與逐步拍照檢查；
-  `tools/carriers/HOSTS.md` 寫了「把元件放進既有網站」的接口規範。頁面填滿檢查新增 `article-column`（單欄閱讀）類別；`paper-distill` 的讀圖表多了元件量測圖（發光光譜、TLM、能帶圖等）的列。
-- **示範成果與配圖沒有重產**：`examples/` 的示範成果與 README 的圖片（流程圖的檢查閘範圍除外）是在 survey 頁、呈現形式與逐步說明區塊出現之前產的，所以看不到這些新功能。
-- 前一版（v1.1.0）：兩種報告版型（`--venue default|lab-meeting`）、作者與推定研究群一行、人物與關聯層（讀 `rg.py`，**不在這個 repo 裡**，沒有時印「庫內無資料」）、封面不留範本殘餘（L13）。
-- 更早（v1.0.0）：兩個 skill 完整公開、無模板空白底簡報、虛構示範論文與雙側驗收腳本。完整清單見 [`CHANGELOG.md`](CHANGELOG.md)。
+前一版（v1.2.x）：每篇論文宣告一種呈現形式（`story@7`，檢查閘 S21–S23）、多篇 survey 的選文頁與比較頁（L15、L16）、說明頁的逐步說明區塊（`explainer/3`）；v1.2.1 沒有單獨發布，它修的 Linux 測試與 S11 覆蓋檢查隨 v1.3.0 一起出來。
+更早：兩種報告版型與人物關聯層（v1.1.0，關聯層要讀的 `rg.py` **不在這個 repo 裡**）、首次公開（v1.0.0）。完整清單見 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 你想要……就讀……
 
