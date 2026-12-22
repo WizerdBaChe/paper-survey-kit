@@ -1,0 +1,5 @@
+{
+  "look": "article",
+  "ground": "xuan",
+  "about": "The default look of a page built with no --look/--ground and no earlier output to follow. look: plain (the reading shell as before 2026-12-12) or article (the article look: theme.css, lean rail, reading tools). ground: the ground the article look takes when a build names none: xuan, grid or none. Changing this file changes the look of every NEW page built without options; an existing page rebuilt in place keeps the look its stamp records. User ruling R-look 2026-12-12 (A: chosen per build): ~/.claude/outputs/hmi-standing-light-20261210/提案單_說明頁外觀殼選用_20261212.md; the default became article with the xuan ground the same evening (user: 「然後現在切，並改宣紙預設」)."
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant" data-page-class="document-short">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>known-good side mixed size</title>
+<!-- Control for defect_squeezed_side_panel's line count (2026-12-16): the capped three-column page of
+     known-bad-side-squeeze.html (voids ~350 px at 1707), but the side panel holds short tag chips, a 17 px label
+     followed by a 12 px count (a site's home page, "#AI 工作流<i>39</i>"). Every chip sits on ONE line; the
+     smaller count's glyph boxes start a few px lower, which a count of distinct glyph tops read as a second line.
+     Must PASS with 0 wrapped labels and >= 6 measured labels. -->
+<style>
+  body { margin: 0; font: 16px/1.6 sans-serif; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: minmax(160px, 1fr) 600px minmax(160px, 1fr); gap: 20px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 17px; }
+  .chips a { white-space: nowrap; color: #8a3b2a; text-decoration: none; }
+  .chips i { font-style: normal; font-size: 12px; margin-left: 3px; color: #777; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>標籤側欄示範頁</h1>
+  <div class="grid">
+    <aside class="side" aria-label="tags">
+      <p class="chips"><a href="#a">#建站<i>13</i></a><a href="#b">#資安<i>8</i></a><a href="#c">#記憶<i>7</i></a><a href="#d">#讀書<i>5</i></a><a href="#e">#簡報<i>3</i></a><a href="#f">#網域<i>2</i></a></p>
+    </aside>
+    <main>
+      <p>本頁是控制組：中間閱讀欄六百像素，兩側欄各約一百八十像素，整頁上限一千像素。左欄的標籤各自只佔一行，後面跟著較小的篇數字。</p>
+      <p>第二段文字只是讓閱讀欄有足夠高度，不影響量測。第二段文字只是讓閱讀欄有足夠高度，不影響量測。第二段文字只是讓閱讀欄有足夠高度，不影響量測。</p>
+    </main>
+    <nav class="side" aria-label="toc" data-fill-content>
+      <a href="#g" style="display:block">開機檢查</a><a href="#h" style="display:block">抽真空</a><a href="#i" style="display:block">關機紀錄</a>
+    </nav>
+  </div>
+</div>
+</body>
+</html>

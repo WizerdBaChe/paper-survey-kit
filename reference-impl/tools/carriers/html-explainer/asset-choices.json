@@ -7,11 +7,11 @@
       "files": {
         "site.css": {
           "to": "vendor/site.css",
-          "base": "260aa57fda"
+          "base": "d368a5f79c"
         },
         "site.js": {
           "to": "vendor/site.js",
-          "base": "260aa57fda"
+          "base": "d368a5f79c"
         }
       },
       "test": "python -X utf8 ../build.py selftest",
@@ -23,7 +23,7 @@
       "files": {
         "prose-doc-layer.css": {
           "to": "vendor/prose-doc-layer.css",
-          "base": "ee7e5063b6"
+          "base": "d368a5f79c"
         }
       },
       "test": "python -X utf8 ../build.py selftest",
@@ -35,19 +35,42 @@
       "files": {
         "copy-feedback-button.js": {
           "to": "vendor/copy-feedback-button.js",
-          "base": "e870f6bb19"
+          "base": "d368a5f79c"
         },
         "copy-feedback-button.css": {
           "to": "vendor/copy-feedback-button.css",
-          "base": "e870f6bb19"
+          "base": "d368a5f79c"
         }
       },
       "taken": "2026-11-04"
+    },
+    "article-look": {
+      "source": "asset",
+      "mode": "sync",
+      "files": {
+        "theme.css": {
+          "to": "vendor/theme.css",
+          "base": "d368a5f79c"
+        }
+      },
+      "test": "python -X utf8 ../build.py selftest",
+      "taken": "2026-12-12"
+    },
+    "odometer-counter": {
+      "source": "asset",
+      "mode": "sync",
+      "files": {
+        "odometer-counter.css": {
+          "to": "vendor/odometer-counter.css",
+          "base": "d368a5f79c"
+        },
+        "odometer-counter.js": {
+          "to": "vendor/odometer-counter.js",
+          "base": "d368a5f79c"
+        }
+      },
+      "test": "python -X utf8 ../build.py selftest",
+      "taken": "2026-12-18"
     }
-  },
-  "deferred": {
-    "ruling": "user 2026-12-02 「筆記再說」 on the research-site-shell theme-layer pull (AssetVault docs/DESIGN.md v4.4.20: school-template / Obsidian / html-explainer copies stay behind; defaults equal the old look)",
-    "pin": "7da27c9bfefb95bd800d429e90173d39f66dfe42",
-    "at": "2026-12-03"
   }
 }

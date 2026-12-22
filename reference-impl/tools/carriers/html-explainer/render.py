@@ -1,6 +1,12 @@
 """html-explainer carrier: explainer/1 or explainer/2 content -> ONE self-contained .html file.
 
-render(content, content_dir, out_path) -> None   (the build.py contract)
+render(content, content_dir, out_path, look="plain", ground=None) -> None   (the build.py contract)
+resolve_look(look, ground, previous) -> (look, ground, why)                 (build.py calls it before render)
+
+Look (user ruling R-look 2026-12-12): `plain` is the reading shell as it was; `article` adds the shell's article
+look (SH-22) with the vendored AssetVault article-look theme.css, a ground (SH-26: xuan, grid or none), the reading
+tools (SH-24) and, where it cannot hide the carrier's own rail entries, the lean rail (SH-25). The default is
+look.json; a build's options win; an output rebuilt in place keeps the look its stamp records.
 
 The page is the accepted reading shell (AssetVault asset research-site-shell, vendored byte-identical
 under vendor/) filled according to its DOM contract: #side nav, main > section.ch > h2, #rail[data-rail]
@@ -16,6 +22,8 @@ Inline markup is parsed ONLY by common/inline.py; this module renders its tokens
 import base64
 import html
 import json
+import math
+import re
 import sys
 from pathlib import Path
 
@@ -26,6 +34,77 @@ from common import inline, walkthrough  # noqa: E402
 
 VENDOR = HERE / "vendor"
 PAGE_CLASS = "document-long"
+
+# ---- looks (user ruling R-look 2026-12-12; ~/.claude/outputs/hmi-standing-light-20261210/
+# 提案單_說明頁外觀殼選用_20261212.md). Values only: theme.css picks xuan; the other grounds override the ground
+# tokens, as theme.css's own closing comment says (grid) or by switching the layer off (none, which also gives the
+# nav and rail back their opaque ground, the shell default --chrome-bg). `initial` un-sets the token, so the shell's
+# read site falls back to var(--paper) where --paper resolves; restating var(--paper) here would pin the :root value
+# again, the early binding research-site-shell@3543ae2 removed (AssetVault review 2026-12-13, item 4).
+LOOK_FILE = HERE / "look.json"
+LOOKS = ("plain", "article")
+GROUNDS = ("xuan", "grid", "none")
+GROUND_CSS = {"xuan": "",
+              "grid": ":root{--ground-image:var(--ground-grid);--ground-size:24px 24px;--ground-opacity:.55;}\n",
+              "none": ":root{--ground-display:none;--chrome-bg:initial;}\n"}
+# The article look gives the measure to header.pagehead children, section.ch, .xlinks, the pager and the footer;
+# the carrier also puts the 閱讀目的 box and the 先看路線 guide straight into main, so they take the same measure.
+ARTICLE_CSS = """\
+/* html-explainer article look (carrier layer): blocks the carrier puts straight into main share the measure */
+[data-look="article"] main > .box,[data-look="article"] main > .guide{max-width:var(--measure);margin-left:auto;margin-right:auto;}
+"""
+READING_TOOLS = ('<div class="sidetools"><div class="progress" data-progress hidden><span class="bar">'
+                 '<span data-progress-fill></span></span><span data-progress-text>已讀 0%</span></div>{gloss}</div>')
+GLOSS_BUTTON = '<button class="glossbtn" type="button" data-gloss>詞彙表 G</button>'
+
+
+def look_default():
+    """-> (look, ground) from look.json; a malformed file is an error, never a silent plain page."""
+    try:
+        d = json.loads(LOOK_FILE.read_text(encoding="utf-8"))
+        look, ground = d["look"], d["ground"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise ValueError(f"{LOOK_FILE.name} unreadable: {e}") from e
+    if look not in LOOKS or ground not in GROUNDS:
+        raise ValueError(f"{LOOK_FILE.name}: look must be one of {LOOKS} and ground one of {GROUNDS}, "
+                         f"not {look!r} / {ground!r}")
+    return look, ground
+
+
+def look_label(look, ground):
+    """The stamp value: 'plain' or 'article/<ground>'."""
+    return look if look == "plain" else f"{look}/{ground}"
+
+
+def resolve_look(look=None, ground=None, previous=None):
+    """-> (look, ground, why). Precedence: this build's options; else `previous`, the stamp label of the output
+    being rebuilt in place ('plain' for an output stamped before looks existed); else look.json. A ground needs
+    the article look, so a ground alone implies it and a ground with plain is refused (ValueError)."""
+    if look is not None and look not in LOOKS:
+        raise ValueError(f"look must be one of {LOOKS}, not {look!r}")
+    if ground is not None and ground not in GROUNDS:
+        raise ValueError(f"ground must be one of {GROUNDS}, not {ground!r}")
+    if look == "plain" and ground is not None:
+        raise ValueError(f"--ground {ground} needs the article look; plain has no ground")
+    if look == "plain" or (look == "article" and ground) or (look is None and ground):
+        return ("plain", None, "options") if look == "plain" else ("article", ground, "options")
+    # look.json is read only when the options and the stamp leave something open (a malformed file never blocks a
+    # build that names its look; review 2026-12-12)
+    base_look, base_ground, base_why = None, None, None
+    if isinstance(previous, str):
+        p_look, _, p_ground = previous.partition("/")
+        if p_look == "plain" and not p_ground or p_look == "article" and p_ground in GROUNDS:
+            base_look, base_ground = p_look, p_ground or None
+            base_why = f"the look the output being rebuilt carries ({previous})"
+    if base_look is None:
+        d_look, d_ground = look_default()
+        base_look, base_ground = d_look, (d_ground if d_look == "article" else None)
+        base_why = "look.json" if previous is None else f"look.json (stamp look {previous!r} not known)"
+    if (look or base_look) == "plain":
+        return "plain", None, base_why
+    if base_look == "article":
+        return "article", base_ground, (f"--look article, ground from {base_why}" if look else base_why)
+    return "article", look_default()[1], "--look article, ground from look.json"
 
 # Section ids of content are [a-z0-9-]; generated ids use '_' so they can never collide with them.
 GLOSSARY_SID = "x_glossary"
@@ -46,6 +125,13 @@ CARRIER_CSS = """\
 .pagehead{margin-bottom:8px;}
 .pagehead .lead{margin:0 0 14px;color:var(--muted);}
 table caption{caption-side:top;text-align:left;font-family:var(--sans);font-size:var(--pdl-meta,14px);color:var(--muted);padding:8px 10px 4px;}
+/* CJK text may break after every character, so a long column squeezes a short one to one character per line; the first
+   body row carries the floor its column needs (_col_floors). On a phone the floor stops at 3em, so four columns still
+   fit; print drops it, because a sheet cannot scroll. */
+.twrap td.cw2{min-width:calc(2em + 22px);} .twrap td.cw3{min-width:calc(3em + 22px);}
+.twrap td.cw4{min-width:calc(4em + 22px);} .twrap td.cw5{min-width:calc(5em + 22px);}
+@media (max-width:600px){.twrap td.cw4,.twrap td.cw5{min-width:calc(3em + 22px);}}
+@media print{.twrap td[class]{min-width:0;}}
 ol.steps{list-style:none;counter-reset:st;padding:0;margin:14px 0;}
 ol.steps > li{counter-increment:st;display:grid;grid-template-columns:2.2em 1fr;gap:0 10px;padding:10px 0;margin:0;border-bottom:1px solid var(--line);}
 ol.steps > li:last-child{border-bottom:none;}
@@ -214,6 +300,11 @@ class _Ctx:
         self.p_gloss = {i: g["term"] for i, g in self.glossary.items()}
         self.p_refs = {i: r["label"] for i, r in self.refs.items()}
         self.p_secs = {i: inline.plain(s["heading"], self.p_gloss, self.p_refs) for i, s in self.sections.items()}
+        # what the page really emits inside <main> (every inl() call lands there; nav, rail and cards use plain()):
+        # the lean-rail decision counts these, never text that merely spells `data-key=` (review 2026-12-12)
+        self.n_keys = 0
+        self.n_figs = 0
+        self.n_odometers = 0
 
     @staticmethod
     def _unique(key, ident, used):
@@ -232,12 +323,32 @@ class _Ctx:
             elif kind == "bold":
                 out.append(f"<b>{esc(val)}</b>")
             elif kind == "gloss":
+                self.n_keys += 1
                 out.append(f'<span class="sym" tabindex="0" data-key="{esc(self.gkey[val])}">{esc(self.glossary[val]["term"])}</span>')
             elif kind == "ref":
+                self.n_keys += 1
                 out.append(f'<span class="ref" tabindex="0" data-key="{esc(self.rkey[val])}">{esc(self.refs[val]["label"])}</span>')
             else:  # sec
                 out.append(f'<a href="#{esc(val)}">{esc(self.p_secs[val])}</a>')
         return "".join(out)
+
+
+# A metrics value rolls in (AssetVault odometer-counter, vendored, data-intro="view") only when it is a plain
+# number whose en-US rendering is byte-identical to what the author wrote: "1,200", "38.5", "-3", "640".
+# Anything else ("1200" would gain a comma, "~3", "85%", "2.1×") stays static text, so the roll never
+# changes what the page says. The element keeps the written value as its text until it scrolls into view,
+# which is what print, no-JS and reduced motion show.
+_NUMBER = re.compile(r"-?\d+(?:,\d{3})*(?:\.\d+)?")
+
+
+def _odometer_attrs(value):
+    if not isinstance(value, str) or not _NUMBER.fullmatch(value):
+        return ""
+    dec = len(value.split(".")[1]) if "." in value else 0
+    n = float(value.replace(",", ""))
+    if f"{n:,.{dec}f}" != value:
+        return ""
+    return f' data-value="{value.replace(",", "")}" data-decimals="{dec}" data-locale="en-US" data-intro="view"'
 
 
 def _figure(block, content_dir, sid, n, ctx):
@@ -246,6 +357,7 @@ def _figure(block, content_dir, sid, n, ctx):
     if mime is None:
         raise ValueError(f"figure {block['src']}: unsupported image type {path.suffix!r}; known {sorted(IMAGE_MIME)}")
     uri = f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    ctx.n_figs += 1
     # The caption stays alone in <figcaption>: the shell's rail lists figures by that element's text.
     notes = [f'<span class="fshow">圖中呈現：{ctx.inl(block["shows"])}</span>']
     if block.get("not_drawn"):
@@ -253,6 +365,26 @@ def _figure(block, content_dir, sid, n, ctx):
     return (f'<figure class="tb" id="{sid}-fig{n}"><img src="{uri}" alt="{esc(ctx.plain(block["caption"]))}">'
             f'<figcaption>{ctx.inl(block["caption"])}</figcaption>'
             f'<div class="fnotes">{"".join(notes)}</div></figure>')
+
+
+_CJK = re.compile(r"[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]")
+COL_FLOOR_MAX = 5     # em, in a table of up to five columns; a longer cell may wrap
+COL_FLOOR_SUM = 36    # em the floors of one table may take together, cell padding (1.3em) included: the article look's
+                      # full reading measure is 680 px = 40em, so up to twelve columns fit there on their floors alone
+
+
+def _col_floors(rows):
+    """{column index: ' class="cwN"'}: the width in em the longest cell with CJK text needs to stay on one line, capped at
+    COL_FLOOR_MAX, and lower in a table of six columns or more (COL_FLOOR_SUM). A column with no CJK text gets none: a
+    Latin word already sets its own minimum width."""
+    cap = max(2, min(COL_FLOOR_MAX, int(COL_FLOOR_SUM / max(1, len(rows[0])) - 1.3)))
+    need = {}
+    for row in rows:
+        for i, text in enumerate(row):
+            cjk = len(_CJK.findall(text))
+            if cjk:
+                need[i] = max(need.get(i, 0), math.ceil(cjk + 0.6 * (len(text) - cjk)))
+    return {i: f' class="cw{min(n, cap)}"' for i, n in need.items() if n >= 2}
 
 
 def _block(block, content_dir, sid, state, ctx):
@@ -270,7 +402,9 @@ def _block(block, content_dir, sid, state, ctx):
     if t == "table":
         cap = f"<caption>{ctx.inl(block['caption'])}</caption>" if block.get("caption") else ""
         head = "<tr>" + "".join(f'<th scope="col">{ctx.inl(c)}</th>' for c in block["columns"]) + "</tr>"
-        rows = "".join("<tr>" + "".join(f"<td>{ctx.inl(c)}</td>" for c in row) + "</tr>" for row in block["rows"])
+        floors = _col_floors([[ctx.plain(c) for c in row] for row in [block["columns"], *block["rows"]]])
+        rows = "".join("<tr>" + "".join(f"<td{floors.get(i, '') if r == 0 else ''}>{ctx.inl(c)}</td>" for i, c in enumerate(row)) + "</tr>"
+                       for r, row in enumerate(block["rows"]))
         return f'<div class="twrap"><table>{cap}<thead>{head}</thead><tbody>{rows}</tbody></table></div>'
     if t == "figure":
         state["fig"] += 1
@@ -284,7 +418,11 @@ def _block(block, content_dir, sid, state, ctx):
         for it in block["items"]:
             unit = f'<span class="mu">{esc(it["unit"])}</span>' if it.get("unit") else ""
             note = f'<div class="mn">{ctx.inl(it["note"])}</div>' if it.get("note") else ""
-            cells.append(f'<div class="metric"><div class="mv"><span class="val">{esc(it["value"])}</span>{unit}</div>'
+            roll = _odometer_attrs(it["value"])
+            if roll:
+                ctx.n_odometers += 1
+            cells.append(f'<div class="metric"><div class="mv"><span class="val{" odometer" if roll else ""}"{roll}>'
+                         f'{esc(it["value"])}</span>{unit}</div>'
                          f'<div class="ml">{ctx.inl(it["label"])}</div>{note}</div>')
         return '<div class="metrics">' + "".join(cells) + "</div>"
     if t == "quote":
@@ -415,7 +553,9 @@ def _refs_section(content, ctx):
             f'<ol class="refs">{"".join(lis)}</ol>\n</section>')
 
 
-def render(content, content_dir, out_path):
+def render(content, content_dir, out_path, look="plain", ground=None):
+    if look not in LOOKS or (look == "article") != (ground in GROUNDS):
+        raise ValueError(f"render: look {look!r} with ground {ground!r} (resolve_look gives the pair)")
     ctx = _Ctx(content)
     meta = content["meta"]
     secs = content["sections"]
@@ -424,7 +564,12 @@ def render(content, content_dir, out_path):
     syms = {}
     for g in content.get("glossary", []):
         t = f'{g["term"]} — {g["en"]}' if g.get("en") else g["term"]
-        syms[ctx.gkey[g["id"]]] = {"t": t, "d": ctx.plain(g["gloss"]), "s": f"#g_{g['id']}", "n": True}
+        e = {"t": t, "d": ctx.plain(g.get("_short") or g["gloss"]), "s": f"#g_{g['id']}", "n": True}
+        if g.get("_r"):    # explainer/4 ref: store tier fields (research-site-shell SH-27), set by common/termref.py
+            e["r"] = g["_r"]
+        if g.get("_x"):
+            e["x"] = g["_x"]
+        syms[ctx.gkey[g["id"]]] = e
     refs = {}
     for r in content.get("refs", []):
         refs[ctx.rkey[r["id"]]] = {"t": r["label"], "d": ctx.plain(r.get("detail") or r.get("href") or r["label"]),
@@ -485,39 +630,57 @@ def render(content, content_dir, out_path):
     has_code = any(b["type"] == "code" for s in secs for b in s["blocks"])
     css_copy = _vendor("copy-feedback-button.css") + "\n" + CODE_CSS if has_code else ""
     js_copy = _vendor("copy-feedback-button.js") + CODE_MOUNT_JS if has_code else ""
+    has_odo = ctx.n_odometers > 0
+    css_copy += (_vendor("odometer-counter.css") + "\n") if has_odo else ""
+    js_odo = _vendor("odometer-counter.js") if has_odo else ""
     css_wt = walkthrough.player_css() + "\n" + WALK_CSS if wblocks else ""
     js_wt = walkthrough.player_js() if wblocks else ""
-    if ("</style" in (css_site + css_prose + CARRIER_CSS + css_copy + css_wt).lower()
-            or "</script" in (js_site + RAIL_JS + js_copy + js_wt).lower()):
+    article = look == "article"
+    css_look = (_vendor("theme.css") + GROUND_CSS[ground]) if article else ""
+    css_carrier = CARRIER_CSS + (ARTICLE_CSS if article else "")
+    body_html = "\n".join(body_secs)
+    # SH-25 closes the rail of a page with no decorated token and no figure; this carrier also writes each
+    # section's summary and takeaways into the rail (RAIL_JS), which the shell does not count, so the lean rail is
+    # only switched on where it cannot hide them: leanRail() keeps the rail when main has a span[data-key] (every
+    # one is written by ctx.inl, counted in n_keys) or a figure.tb (written by _figure, counted in n_figs).
+    lean = article and bool(ctx.n_keys or ctx.n_figs or not rail)
+    root_attrs = (' data-look="article"' + (' data-rail="lean"' if lean else "")) if article else ""
+    gloss_btn = GLOSS_BUTTON if content.get("glossary") else ""
+    side_tools = ("\n" + READING_TOOLS.format(gloss=gloss_btn)) if article else ""
+    rail_tools = gloss_btn if article else ""
+    look_style = f"<style>\n{css_look}</style>\n" if article else ""
+    if ("</style" in (css_site + css_look + css_prose + css_carrier + css_copy + css_wt).lower()
+            or "</script" in (js_site + RAIL_JS + js_copy + js_wt + js_odo).lower()):
         raise ValueError("inlined asset contains a closing style/script tag; refusing to build a broken page")
-    copy_style = f"<style>\n{css_copy}</style>\n" if has_code else ""
+    copy_style = f"<style>\n{css_copy}</style>\n" if css_copy else ""
     copy_script = f'<script type="module">\n{js_copy}</script>\n' if has_code else ""
     copy_style += f"<style>\n{css_wt}</style>\n" if wblocks else ""
     copy_script += f"<script>\n{js_wt}</script>\n" if wblocks else ""
+    copy_script += f"<script>\n{js_odo}</script>\n" if has_odo else ""
 
     doc = f"""<!doctype html>
-<html lang="{esc(meta['lang'])}" data-page-class="{PAGE_CLASS}" data-audience="{esc(meta['audience'])}">
+<html lang="{esc(meta['lang'])}" data-page-class="{PAGE_CLASS}" data-audience="{esc(meta['audience'])}"{root_attrs}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(ctx.plain(meta['title']))}</title>
 <style>
 {css_site}</style>
-<style>
-{CARRIER_CSS}</style>
+{look_style}<style>
+{css_carrier}</style>
 {copy_style}<style>
 {css_prose}</style>
 </head>
 <body>
-<nav id="side" aria-label="章節導覽"><h1>{esc(ctx.plain(meta['title']))}</h1><div class="sub">{esc(ctx.plain(meta.get('subtitle', '')))}</div>
+<nav id="side" aria-label="章節導覽"><h1>{esc(ctx.plain(meta['title']))}</h1><div class="sub">{esc(ctx.plain(meta.get('subtitle', '')))}</div>{side_tools}
 {chr(10).join(nav)}
 </nav>
 <main data-sections="{esc(','.join(s['id'] for s in secs))}">
 {chr(10).join(head_block)}
-{chr(10).join(body_secs)}
+{body_html}
 <footer class="buildinfo">{''.join(colo)}</footer>
 </main>
-<aside id="rail" data-rail aria-label="本節速查"><div id="railhead"></div><div id="railbody"></div></aside>
+<aside id="rail" data-rail aria-label="本節速查">{rail_tools}<div id="railhead"></div><div id="railbody"></div></aside>
 <div id="hint"><span>虛線詞彙與出處：滑過看說明 · 點擊跳到定義處 · ⌫ 返回 · G 詞彙表</span><button class="hx" type="button" aria-label="收合這條提示">×</button></div>
 <div id="gloss" role="dialog" aria-label="詞彙表"><div class="panel"><div id="glosslist"></div></div></div>
 <div id="refcard" role="tooltip"></div>

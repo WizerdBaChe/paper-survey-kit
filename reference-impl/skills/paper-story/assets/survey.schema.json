@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "$id": "paper-story/survey@1",
+ "$id": "paper-story/survey@2",
  "title": "paper-story survey.json",
  "description": "A multi-paper survey (round 10, user ruling 2026-12-07, design 設計_呈現形式軸與survey層頁面_20261207.md §3.3). Read by lab_deck.py --survey and story_explainer.py --survey. selection = the criteria and the grouping (page #5), comparison = the comparison table with an optional our_row (page #4). venue default prints both as pages (selection after the cover, comparison after the last paper, before Relations); venue lab-meeting prints neither: criteria + grouping go to the cover notes, the table to the last paper page's notes (gate L15). Every text may be a plain string or {en, zh}: lab slides print en, notes and the class-A explainer print zh (fallback: the other one).",
  "type": "object",
@@ -20,16 +20,28 @@
    ]
   }
  },
+ "allOf": [
+  {"if": {"properties": {"schema": {"const": "paper-story/survey@1"}}},
+   "then": {"properties": {"runs": {"minItems": 1}}, "not": {"required": ["slide_sources"]}}},
+  {"if": {"properties": {"schema": {"const": "paper-story/survey@2"}}},
+   "then": {"anyOf": [{"properties": {"runs": {"minItems": 1}}}, {"required": ["slide_sources"], "properties": {"slide_sources": {"minItems": 1}}}]}}
+ ],
  "properties": {
-  "schema": {"const": "paper-story/survey@1"},
+  "schema": {"enum": ["paper-story/survey@1", "paper-story/survey@2"], "description": "@2 (2026-12-19) = @1 + slide_sources; runs may then be empty"},
+  "slide_sources": {
+   "type": "array",
+   "description": "survey@2: papers known only from someone's slides (a papers.json made from them). Not runs: the explainer shows them marked '*' as not deep-read (INV-S4); lab_deck refuses a survey that has them. Group 'runs' lists may name their pids.",
+   "items": {"type": "object", "required": ["file"], "properties": {
+     "file": {"type": "string", "description": "JSON with {papers: [{pid, title, slide_fields, first_author|authors_first3, year|year_crossref, venue, doi, slides}]}, absolute or relative to survey.json"},
+     "papers": {"type": "array", "items": {"type": "string"}, "description": "pids to take; absent = all"}}}
+  },
   "title": {"$ref": "#/definitions/text"},
   "presenter": {"type": "string"},
   "date": {"type": "string"},
   "runs": {
    "type": "array",
-   "minItems": 1,
    "items": {"type": "string", "minLength": 1},
-   "description": "run folders, absolute or relative to survey.json; the deck orders them by selection.grouping (both venues)"
+   "description": "run folders, absolute or relative to survey.json; the deck orders them by selection.grouping (both venues). At least one under @1; may be empty under @2 when slide_sources is given"
   },
   "selection": {
    "type": "object",

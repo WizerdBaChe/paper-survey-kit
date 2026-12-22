@@ -251,7 +251,12 @@ class HtmlExplainerTest(unittest.TestCase):
         choices = json.loads((CARRIER / "asset-choices.json").read_text(encoding="utf-8"))["assets"]
         homes = {"research-site-shell": ("pattern-template", "html-css", "research-site-shell"),
                  "prose-doc-layer": ("style", "html-css", "prose-doc-layer"),
-                 "copy-feedback-button": ("ui-component", "vanilla-js", "copy-feedback-button")}
+                 "copy-feedback-button": ("ui-component", "vanilla-js", "copy-feedback-button"),
+                 "article-look": ("style", "html-css", "article-look"),
+                 "odometer-counter": ("ui-component", "vanilla-js", "odometer-counter")}
+        article = self.tmp / "article-vendor.html"
+        render_mod.render(self.content, SAMPLE.parent, article, look="article", ground="xuan")
+        article_text = article.read_text(encoding="utf-8")
         vault = hkroots.path("WORK_ROOT", "AssetVault")
         seen = []
         for asset, decl in choices.items():
@@ -265,9 +270,40 @@ class HtmlExplainerTest(unittest.TestCase):
                     self.assertEqual(r.returncode, 0, f"{name}: base {f['base']} not readable in AssetVault")
                     self.assertEqual(lf, r.stdout.replace(b"\r\n", b"\n"),
                                      f"{name}: differs from the asset at its recorded base {f['base']} (edited?)")
-                self.assertIn(raw.decode("utf-8").replace("\r\n", "\n"), self.text, f"{name}: not inlined verbatim")
+                page = article_text if asset == "article-look" else self.text
+                self.assertIn(raw.decode("utf-8").replace("\r\n", "\n"), page, f"{name}: not inlined verbatim")
         self.assertEqual(sorted(seen), ["copy-feedback-button.css", "copy-feedback-button.js",
-                                        "prose-doc-layer.css", "site.css", "site.js"])
+                                        "odometer-counter.css", "odometer-counter.js",
+                                        "prose-doc-layer.css", "site.css", "site.js", "theme.css"])
+
+    def test_metric_values_roll_only_when_the_text_is_unchanged(self):
+        # Rung 0 (example table) with both verdicts: a value rolls in only when its en-US rendering equals the
+        # written text, so the roll can never change what the page says; everything else stays static text.
+        rolls = ["0", "2", "38.5", "1,284", "-3", "12,345.67"]
+        stays = ["1200", "85%", "~3", "2.1×", "1,23", "3.", ".5", "1e3", "01", "", "N/A"]
+        for v in rolls:
+            a = render_mod._odometer_attrs(v)
+            self.assertIn('data-intro="view"', a, v)
+            self.assertIn(f'data-value="{v.replace(",", "")}"', a, v)
+        for v in stays:
+            self.assertEqual(render_mod._odometer_attrs(v), "", v)
+        # The written value stays as the element's text (what print, no-JS and reduced motion show), and a page
+        # with no rolling value inlines no odometer code.
+        c = json.loads(json.dumps(self.content))
+        blk = {"type": "metrics", "items": [{"label": "n", "value": "1,284"}, {"label": "p", "value": "85%"}]}
+        c["sections"][0]["blocks"].append(blk)
+        p = self.tmp / "odo" / "o.html"
+        p.parent.mkdir(exist_ok=True)
+        render_mod.render(c, SAMPLE.parent, p)
+        t = p.read_text(encoding="utf-8")
+        self.assertIn('data-intro="view">1,284</span>', t)
+        self.assertIn('<span class="val">85%</span>', t)
+        for it in (i for s in c["sections"] for b in s["blocks"] if b["type"] == "metrics" for i in b["items"]):
+            it["value"] = "~" + it["value"]
+        q = self.tmp / "odo" / "none.html"
+        render_mod.render(c, SAMPLE.parent, q)
+        self.assertNotIn("window.Odometer", q.read_text(encoding="utf-8"))
+        self.assertIn("window.Odometer", t)
 
     def test_text_is_escaped(self):
         c = json.loads(json.dumps(self.content))
@@ -306,6 +342,36 @@ class HtmlExplainerTest(unittest.TestCase):
     def test_control_c_external_load(self):
         self._structure_fails("c-external", lambda t: t.replace("</main>", '<img src="https://example.com/x.png"></main>', 1),
                               "load from outside")
+
+    def test_css_load_scan_page_with_nested_ref(self):
+        """The whole page with research-site-shell's ground-texture shape (a quoted SVG data: URI holding url(%23f))
+        passes `structure`; the pre-2026-12-12 regex scan refused it (for the quote, not the nested ref)."""
+        page = self._broken("c-data-uri-ok", lambda t: t.replace("</style>", f"main{{background-image:{_SVG_URL}}}</style>", 1))
+        ok, detail = gates_mod._structure(page)
+        print(f"\n  [css-scan] page with a nested-ref data: URI: structure={ok} ({detail[:80]})")
+        self.assertTrue(ok, detail)
+        self.assertTrue(_OLD_CSS_LOAD.search(_SVG_URL), "the fixture must fail the old scan (positive control)")
+
+    def test_control_c2_unclosed_style(self):
+        # html.parser never hands an unclosed <style> body to handle_data, so its @import went unseen
+        self._structure_fails("c2-unclosed-style",
+                              lambda t: t.replace("</body>", '<style>@import "https://example.com/x.css";</body>', 1)
+                              .replace("</body>", "", 1).replace("</html>", "", 1),
+                              "a <style> element is never closed")
+        # the finding was the unseen @import, so the load itself is asserted too
+        ok, detail = gates_mod._structure(self._broken("c2-unclosed-style-load",
+                                          lambda t: t.replace("</body>", '<style>@import "https://example.com/x.css";'
+                                                              "</body>", 1).replace("</body>", "", 1)
+                                          .replace("</html>", "", 1)))
+        print(f"\n  [control c2-load] structure={ok} ({detail[:160]})")
+        self.assertIn("load from outside", detail)
+
+    def test_control_c3_script_closed_only_by_a_browser(self):
+        # `</script/>` closes the script in a browser but not in html.parser, which then never sees the <img> after it
+        self._structure_fails("c3-script-slash-close",
+                              lambda t: t.replace("</body>", '<script>var a=1;</script/><img src="https://example.com/a.png">'
+                                                  "</body>", 1),
+                              "a <script> element is never closed")
 
     def test_control_d_section_deleted(self):
         def drop(t):
@@ -564,6 +630,458 @@ class V1BackwardCompatTest(unittest.TestCase):
         print(f"\n  [v1+code] errors={errs[:1]}")
         self.assertTrue(errs, "explainer/1 has no code block; content that uses one must be refused")
         self.assertEqual(cm.validate(_code_content("Get-Date"), Path(tempfile.gettempdir())), [])
+
+
+# The scan before 2026-12-12 (gates.py `_CSS_LOAD`), kept here only to print the old value beside the new one.
+_OLD_CSS_LOAD = re.compile(r"@import|url\(\s*['\"]?(?!data:|#)", re.I)
+_SVG_URL = ("url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='f'/%3E"
+            "%3Crect filter='url(%23f)'/%3E%3C/svg%3E\")")
+_NEON = "https://example.com/"   # every 'load' fixture points here; nothing is fetched
+
+
+class CssLoadScanTest(unittest.TestCase):
+    """gates._css_loads: does CSS text load anything from outside the file. Rung 0 (the fixtures below, N1-N11 from a
+    Gemini 4 Neon counterexample search on 2026-12-12, each re-run here) and rung 2 (the property test)."""
+
+    CASES = [  # (id, css, loads)
+        ("svg-ref", f"body{{background-image:{_SVG_URL}}}", False),
+        ("svg-ref-x2", f"body{{background-image:{_SVG_URL},\n {_SVG_URL}}}", False),
+        ("data-unquoted", "a{background:url(data:image/png;base64,AAAA)}", False),
+        ("data-spaced", "a{background:url( 'data:image/png;base64,AAAA' )}", False),
+        ("frag", "a{mask:url(#m)}", False),
+        ("svg-then-load", f"body{{background-image:{_SVG_URL}, url(\"{_NEON}x.png\")}}", True),
+        ("pct23", "a{background:url(%23x)}", True),          # outside a string it is a relative URL: a load
+        ("relative", "a{background:url(img/x.png)}", True),
+        ("import", '@import "x.css";', True),
+        ("swallow-1", f'a{{background:url("data:x"/**/)}} b{{background:url("{_NEON}a.png")}}', True),
+        ("swallow-2", f"a{{background:url('data:x' 1)}} b{{background:url('{_NEON}a.png')}}", True),
+        ("content-string", 'a::after{content:"url(http://x/y.png)"}', False),   # a string outside url() loads nothing
+        ("font-face", f"@font-face{{font-family:x;src:url({_NEON}f.woff2) format('woff2')}}", True),
+        ("N1", f'body{{background-image:image-set("{_NEON}bg.png" 1x,"{_NEON}bg-2x.png" 2x)}}', True),
+        ("N2", f'body{{background-image:\\75 rl("{_NEON}bg.png")}}', True),
+        ("N3", f'@\\69 mport "{_NEON}theme.css";', True),
+        ("N4", f"/* url('data: */\nbody{{background-image:url(\"{_NEON}bg.png\")}}\n/* ') */", True),
+        ("N5", '.b{filter:url("#blur")}', False),
+        ("N6", ".c{clip-path:url( #clip )}", False),
+        ("N7", '.i{background-image:url("data:image/svg+xml,<svg xmlns=\\"http://www.w3.org/2000/svg\\"/>")}', False),
+        ("N8", ".i{background-image:url(\"data:image/svg+xml,%3Csvg/%3E\" /* inline icon */)}", False),
+        ("N9", ".i{background-image:image-set(\"data:image/svg+xml,%3Crect filter='url(%23f)'/%3E\" 1x)}", False),
+        ("N10", '@import url("data:text/css,body{color:black}");', False),
+        ("N11", '/* @import "fonts.css"; */\nbody{color:#222}', False),
+        # review 2026-12-12: the quoted data: URI with nothing nested is the shape the old regex really failed on
+        ("quoted-data-plain", 'a{background:url("data:image/png;base64,AAAA")}', False),
+        # review 2026-12-12: one case per branch the scan depends on, so removing the branch turns a case red
+        ("upper-url", f"a{{background:URL({_NEON}x.png)}}", True),
+        ("upper-import", f'@IMPORT "{_NEON}x.css";', True),
+        ("src-string", f'@font-face{{font-family:x;src:src("{_NEON}f.woff2")}}', True),
+        ("webkit-set", f'a{{background:-webkit-image-set("{_NEON}a.png" 1x)}}', True),
+        ("escaped-paren", f'a{{background:image-set(url(data:image/svg+xml,%3Csvg\\)x) 1x, "{_NEON}x.png" 2x)}}', True),
+        ("escaped-paren-comment", f"a{{background:url(data:x\\)/*y)}} b{{background:url({_NEON}x.png)}} /* c */", True),
+        ("string-newline-ends", f'a{{content:"x\n}} b{{background:url({_NEON}x.png)}}', True),
+        ("string-formfeed-ends", f'a{{content:"x\fb}} b{{background:url({_NEON}x.png)}}', True),
+        ("string-cr-ends", f'a{{content:"x\rb}} b{{background:url({_NEON}x.png)}}', True),
+        ("escaped-crlf-continues", f'a{{content:"x\\\r\nb"}} b{{background:url({_NEON}x.png)}}', True),
+        ("unterminated-string", 'a{content:"abc', False),
+        ("unterminated-comment", f"a{{color:red}} /* b{{background:url({_NEON}x.png)}}", False),
+        ("trailing-backslash", "a{content:'x\\", False),
+        ("import-reset-semicolon", '@import url("data:text/css,a"); a::after{content:"x.css"}', False),
+        ("import-reset-brace", '@import url(data:,a) {} a::after{content:"x.css"}', False),
+        ("import-then-load", f'@import url("data:text/css,a"); b{{background:url({_NEON}x.png)}}', True),
+        ("namespace-url", "@namespace svg url(http://www.w3.org/2000/svg); a{color:red}", False),
+        ("namespace-string", '@namespace "http://www.w3.org/1999/xhtml";', False),
+        ("namespace-quoted-url", '@namespace svg url("http://www.w3.org/2000/svg");', False),
+        ("namespace-then-load", f"@namespace url(http://www.w3.org/2000/svg); a{{background:url({_NEON}x.png)}}", True),
+        ("empty-url", 'a{background:url()} b{background:url("")}', False),
+    ]
+
+    def test_fixtures(self):
+        changed = 0
+        for cid, css, want in self.CASES:
+            old, new = bool(_OLD_CSS_LOAD.search(css)), gates_mod._css_loads(css)
+            changed += old != new
+            print(f"\n  [css-scan] {cid:15s} old={old!s:5s} new={new!s:5s} want={want}")
+            self.assertEqual(new, want, f"{cid}: {css!r}")
+        self.assertGreaterEqual(changed, 10, "the fixtures must separate the old scan from the new one")
+
+    def test_property_data_payload_never_loads_and_a_later_url_always_does(self):
+        """Rung 2. For any payload text, `url("data:<payload>")` with the payload's quotes and backslashes escaped
+        is no load, and the same text followed by one url() to an outside file is a load. Known-true positive: the
+        pre-tokenizer regex url\\(\\s*['"]?(?!data:|#) fails the first half on `url("data:ab")`, because its optional
+        quote matched empty (asserted below); it guards against a return to that regex, not against the d07fd8ccb
+        tokenizer."""
+        from hypothesis import given, settings, strategies as st
+
+        alphabet = st.sampled_from(list("ab:/%#()'\"\\ ;{}*,=<>\n") + ["url(", "%23", "/*", "*/", "@import "])
+        payload = st.lists(alphabet, max_size=40).map("".join)
+
+        def quoted(p):
+            return '"data:' + p.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\a ") + '"'
+
+        @settings(max_examples=400, deadline=None)
+        @given(payload)
+        def prop(p):
+            css = f"a{{background-image:url({quoted(p)})}}"
+            self.assertFalse(gates_mod._css_loads(css), css)
+            self.assertTrue(gates_mod._css_loads(css + f' b{{background:url("{_NEON}z.png")}}'), css)
+
+        prop()
+        # Known-true positive: the historic bug. The old regex reads a quoted data: URI as a load even when nothing
+        # is nested in it (its optional quote matches empty and the lookahead runs at the quote); review 2026-12-12.
+        known = f"a{{background-image:url({quoted('ab')})}}"
+        old_on_known, new_on_known = bool(_OLD_CSS_LOAD.search(known)), gates_mod._css_loads(known)
+        print(f"\n  [css-scan] property known-true positive {known!r}: old load={old_on_known} new load={new_on_known}")
+        self.assertTrue(old_on_known)
+        self.assertFalse(new_on_known)
+
+    def test_long_unquoted_token_scans_in_bounded_memory(self):
+        """Rung 0. A 1 MB unquoted inline data URI (an embedded font or picture) is scanned with a peak far below the
+        token's own size times a constant. Known-true positive in the same run: the alternation form
+        (?:[^)\\\\]|\\\\[\\s\\S])* that the unrolled pattern replaced keeps per-character state and peaks above the bound."""
+        import tracemalloc
+        css = "a{background:url(data:font/woff2;base64," + "A" * (1 << 20) + ")} b{background:url(https://example.com/x.png)}"
+
+        def peak():
+            tracemalloc.start()
+            try:
+                found = gates_mod._css_loads(css)
+                return found, tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+
+        new_found, new_peak = peak()
+        saved = gates_mod._URL_TOKEN
+        try:
+            gates_mod._URL_TOKEN = re.compile(r"(?:[^)\\]|\\[\s\S])*")
+            old_found, old_peak = peak()
+        finally:
+            gates_mod._URL_TOKEN = saved
+        print(f"\n  [css-scan memory] 1 MB token: unrolled peak={new_peak / 1e6:.1f} MB found={new_found}; "
+              f"alternation peak={old_peak / 1e6:.1f} MB found={old_found}")
+        bound = 16 * 1000 * 1000
+        self.assertTrue(new_found and old_found, "the url after the long token is a load either way")
+        self.assertLess(new_peak, bound)
+        self.assertGreater(old_peak, bound, "the control must exceed the bound, or the bound proves nothing")
+
+    def test_property_unquoted_data_payload_never_loads_and_a_later_url_always_does(self):
+        """Rung 2, unquoted form: `url(data:<payload>)` with every character a url token cannot hold escaped is no
+        load, and one later url() to an outside file is a load. Known-true positive: the previous scan cut an
+        unquoted url at the first ')', escaped or not (commit d07fd8ccb); that rule, patched in, fails the property
+        on the payload `a)b/*` (asserted below)."""
+        from hypothesis import given, settings, strategies as st
+
+        alphabet = st.sampled_from(list("ab:/%#()'\"\\ \t;{}*,=<>\n\f") + ["url(", "/*", "*/", "@import "])
+        payload = st.lists(alphabet, max_size=40).map("".join)
+
+        def unquoted(p):
+            out = []
+            for ch in p:
+                if ch in "\n\r\f":
+                    out.append(f"\\{ord(ch):x} ")
+                elif ch in "()'\"\\ \t":
+                    out.append("\\" + ch)
+                else:
+                    out.append(ch)
+            return "data:" + "".join(out)
+
+        def check(p):
+            css = f"a{{background-image:url({unquoted(p)})}}"
+            return (gates_mod._css_loads(css),
+                    gates_mod._css_loads(css + f" b{{background:url({_NEON}z.png)}}"))
+
+        @settings(max_examples=400, deadline=None)
+        @given(payload)
+        def prop(p):
+            self.assertEqual(check(p), (False, True), unquoted(p))
+
+        prop()
+        saved = gates_mod._URL_TOKEN
+        try:
+            gates_mod._URL_TOKEN = re.compile(r"[^)]*")
+            mutant = check("a)b/*")
+        finally:
+            gates_mod._URL_TOKEN = saved
+        fixed = check("a)b/*")
+        print(f"\n  [css-scan] unquoted known-true positive a)b/*: first-')' rule -> {mutant}, current -> {fixed}")
+        self.assertNotEqual(mutant, (False, True))
+        self.assertEqual(fixed, (False, True))
+
+
+class NoTermStoreReaderTest(unittest.TestCase):
+    """A shared copy of the carriers has no tools/lexical-authorities/lexq.py: a plain glossary still builds,
+    a row with `ref` is refused. Before 2026-12-22 every page with a glossary failed there (FileNotFoundError)."""
+
+    ROWS = [{"id": "ot", "term": "其他詞", "gloss": "一般說明"}]
+
+    def _resolve(self, rows):
+        from common import termref
+        with tempfile.TemporaryDirectory() as d:
+            old, termref.LEXQ_DIR = termref.LEXQ_DIR, Path(d)
+            try:
+                return termref.resolve({"schema": "explainer/4", "glossary": rows})
+            finally:
+                termref.LEXQ_DIR = old
+
+    def test_plain_rows_build_with_one_info_line(self):
+        out, errors, notes = self._resolve(self.ROWS)
+        self.assertEqual(errors, [])
+        self.assertEqual(out["glossary"], self.ROWS)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("lexq.py is not installed", notes[0])
+
+    def test_control_ref_row_is_an_error(self):
+        _, errors, notes = self._resolve(self.ROWS + [{"id": "cb", "term": "碼簿", "ref": "site:ntu#codebook"}])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("a `ref` row cannot be resolved", errors[0])
+        self.assertEqual(notes, [])
+
+
+class TableColumnFloorTest(unittest.TestCase):
+    """v26: CJK text may break after every character, so a long column squeezed a short one to one character per line.
+    The floor is measured on the rendered page, with the rule and with the rule removed."""
+
+    LONG = "這一欄很長，" * 24
+    #           short cell        lines at 1707 px, at 375 px (with the floor)
+    CASES = [("主張", 1, 1), ("說過頭", 1, 1), ("主張 1", 1, 1), ("摘要與內文不符", 2, 3)]   # cw2, cw3, cw4, cw5
+    LINES = """() => [...document.querySelectorAll('.twrap')].map(w => { const g = document.createRange();
+      g.selectNodeContents(w.querySelector('tbody td:nth-child(2)'));
+      return [new Set([...g.getClientRects()].map(q => Math.round(q.top / 6))).size, w.scrollWidth - w.clientWidth]; })"""
+    STRIP = "() => document.querySelectorAll('.twrap td[class]').forEach(c => c.removeAttribute('class'))"
+
+    def test_class_logic(self):
+        floors = render_mod._col_floors([["No", "主張", "Latin only", "很長的一段中文內容", "是"],
+                                         ["1", "主張 1", "words wrap at spaces", "短", "否"]])
+        self.assertEqual(floors, {1: ' class="cw4"', 3: ' class="cw5"'},
+                         "CJK columns get their longest cell, capped at 5; Latin and one-character columns get none")
+
+    def test_many_columns_lower_the_cap(self):
+        cap = lambda n: render_mod._col_floors([["很長的一段中文內容"] * n])[0]
+        self.assertEqual([cap(n)[-2] for n in (1, 5, 6, 7, 8, 9, 14)], ["5", "5", "4", "3", "3", "2", "2"])
+
+    def test_rendered_lines(self):
+        from playwright.sync_api import sync_playwright
+        tables = [{"type": "table", "columns": ["位置", "類", "偏離了什麼", "為什麼要緊"],
+                   "rows": [["§4", short, self.LONG, self.LONG]]} for short, _, _ in self.CASES]
+        tables.append({"type": "table", "columns": ["很長的欄位名稱"] * 7, "rows": [[self.LONG[:30]] * 7]})
+        content = {"schema": "explainer/1",
+                   "meta": {"title": "t", "date": "2026-12-22", "audience": "audience", "lang": "zh-TW", "purpose": "p"},
+                   "glossary": [], "refs": [], "sections": [{"id": "s", "heading": "h", "summary": "s", "blocks": tables}]}
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            try:
+                for look, ground in (("plain", None), ("article", "xuan")):
+                    out = Path(d) / f"{look}.html"
+                    render_mod.render(content, Path(d), out, look=look, ground=ground)
+                    for width, col in ((1707, 1), (375, 2)):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.goto(out.as_uri())
+                        where = f"{look}, {width} px"
+                        good = page.evaluate(self.LINES)
+                        floor = "() => getComputedStyle(document.querySelector('.twrap td.cw5')).minWidth"
+                        self.assertNotIn(page.evaluate(floor), ("0px", "auto"), f"{where}: no floor on screen")
+                        page.emulate_media(media="print")
+                        self.assertEqual(page.evaluate(floor), "0px", f"{where}: a printed sheet cannot scroll")
+                        page.emulate_media(media="screen")
+                        page.evaluate(self.STRIP)
+                        bad = page.evaluate(self.LINES)
+                        self.assertEqual([n for n, _ in good[:4]], [c[col] for c in self.CASES], where)
+                        self.assertEqual([over for _, over in good[:4]], [0] * 4, f"{where}: a four-column table scrolls")
+                        self.assertTrue(all(b[0] > g[0] for b, g in zip(bad[:4], good[:4])),
+                                        f"{where} control: removing the floor changed nothing for one of {self.CASES}: {bad}")
+                        if width == 1707:
+                            self.assertEqual(good[4][1], 0, f"{where}: a seven-column table scrolls")
+                        page.close()
+            finally:
+                browser.close()
+
+
+class LookTest(unittest.TestCase):
+    """v17 looks (user ruling R-look 2026-12-12). Positive: the article look carries the shell attribute, the vendored
+    theme.css between site.css and the carrier layer, the reading tools, and the ground override of the chosen ground;
+    resolve_look follows options > the rebuilt output's stamp > look.json. Negative controls, each with the value
+    printed for both builds: plain carries none of it (byte-identical to the pre-look renderer is checked against
+    main's render.py at review time, and here by the absence of every look marker); the lean rail on a page whose
+    rail holds only the carrier's summaries is switched off, and forcing it back closes that rail in a browser."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="html-explainer-look-"))
+        cls.content = json.loads(SAMPLE.read_text(encoding="utf-8"))
+        cls.pages = {}
+        for name, kw in (("plain", {}), ("xuan", {"look": "article", "ground": "xuan"}),
+                         ("grid", {"look": "article", "ground": "grid"}), ("none", {"look": "article", "ground": "none"})):
+            p = cls.tmp / f"{name}.html"
+            render_mod.render(cls.content, SAMPLE.parent, p, **kw)
+            cls.pages[name] = p.read_text(encoding="utf-8")
+        meta = dict(cls.content["meta"], purpose="讀完知道甲與乙。")
+        meta.pop("source_note", None)
+        cls.summaries_only = {"schema": cls.content["schema"], "meta": meta, "sections": [
+            {"id": f"s{i}", "heading": f"第 {i} 節", "summary": f"第 {i} 節的摘要", "takeaways": [f"第 {i} 節的重點"],
+             "blocks": [{"type": "para", "text": "純文字段落。" * 40}]} for i in (1, 2)]}
+        cls.so = cls.tmp / "summaries-only.html"
+        render_mod.render(cls.summaries_only, SAMPLE.parent, cls.so, look="article", ground="xuan")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    # Markup markers only: the vendored site.css / site.js name data-look, data-gloss and the ground tokens in comments
+    # and selectors, so a bare attribute name is in every page.
+    THEME_LINE = "--ground-display:block; --ground-image:var(--ground-xuan)"
+
+    def test_plain_carries_no_look(self):
+        root = lambda page: re.search(r"<html [^>]*>", page).group(0)
+        self.assertNotIn("data-look", root(self.pages["plain"]))
+        self.assertIn('data-look="article"', root(self.pages["xuan"]))
+        for marker in ('<div class="sidetools">', 'type="button" data-gloss>', self.THEME_LINE, "carrier layer): blocks"):
+            self.assertNotIn(marker, self.pages["plain"], marker)
+            self.assertIn(marker, self.pages["xuan"], marker)
+
+    def test_article_order_and_grounds(self):
+        page = self.pages["xuan"]
+        self.assertTrue(re.search(r'<html [^>]*data-look="article" data-rail="lean">', page))
+        theme = render_mod._vendor("theme.css")
+        prose = render_mod._vendor("prose-doc-layer.css")
+        i_site, i_theme = page.index("SH-26 ground layer"), page.index(theme)
+        i_carrier, i_prose = page.index("html-explainer carrier layer"), page.index(prose)
+        self.assertLess(i_site, i_theme)
+        self.assertLess(i_theme, i_carrier)
+        self.assertLess(i_carrier, i_prose, "prose-doc-layer.css is loaded last")
+        for g in ("grid", "none"):
+            self.assertLess(self.pages[g].index(theme), self.pages[g].index(render_mod.GROUND_CSS[g]),
+                            f"the {g} override follows theme.css, so it wins")
+        self.assertNotIn(render_mod.GROUND_CSS["grid"], self.pages["xuan"])
+        self.assertEqual(self.pages["xuan"].count('type="button" data-gloss>'), 2, "glossary button in nav tools and rail")
+        so = self.so.read_text(encoding="utf-8")
+        self.assertEqual(so.count('type="button" data-gloss>'), 0, "no glossary, no glossary button")
+        self.assertIn('<div class="sidetools">', so)
+
+    def test_resolve_look_precedence(self):
+        r = render_mod.resolve_look
+        d_look, d_ground = render_mod.look_default()
+        self.assertEqual(r()[:2], (d_look, d_ground if d_look == "article" else None))
+        self.assertEqual(r("article")[:2], ("article", d_ground))
+        self.assertEqual(r(None, "grid")[:2], ("article", "grid"))
+        self.assertEqual(r(None, None, "article/grid")[:2], ("article", "grid"))
+        self.assertEqual(r("article", None, "article/grid")[:2], ("article", "grid"))
+        self.assertEqual(r(None, "none", "plain")[:2], ("article", "none"))
+        self.assertEqual(r(None, None, "plain")[:2], ("plain", None))
+        self.assertEqual(r(None, None, "fancy/x")[:2], r()[:2])
+        self.assertEqual(r("article", None, "plain")[:2], ("article", d_ground), "plain page asked for article")
+        self.assertEqual(r(None, None, "plain/")[:2], ("plain", None))
+        for odd in ("", "article", "article/", "plain/x", 5, ["a"]):
+            self.assertEqual(r(None, None, odd)[:2], r()[:2], f"stamp look {odd!r} falls back to look.json")
+            self.assertIn("not known", r(None, None, odd)[2])
+        with self.assertRaises(ValueError):
+            r("plain", "grid")
+        with self.assertRaises(ValueError):
+            render_mod.render(self.content, SAMPLE.parent, self.tmp / "bad.html", look="article")
+
+    def test_look_json_is_the_default(self):
+        saved = render_mod.LOOK_FILE
+        alt = self.tmp / "look.json"
+        try:
+            alt.write_text(json.dumps({"look": "article", "ground": "grid"}), encoding="utf-8")
+            render_mod.LOOK_FILE = alt
+            self.assertEqual(render_mod.resolve_look()[:2], ("article", "grid"))
+            self.assertEqual(render_mod.resolve_look(None, None, "plain")[:2], ("plain", None),
+                             "an output rebuilt in place keeps its look over the default")
+            alt.write_text(json.dumps({"look": "article", "ground": "paper"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                render_mod.resolve_look()
+        finally:
+            render_mod.LOOK_FILE = saved
+
+    def _lean(self, content):
+        p = self.tmp / "lean-probe.html"
+        render_mod.render(content, SAMPLE.parent, p, look="article", ground="xuan")
+        return 'data-rail="lean"' in re.search(r"<html [^>]*>", p.read_text(encoding="utf-8")).group(0)
+
+    def test_lean_rail_branches(self):
+        """Each branch of the lean decision, from what the page really emits (review 2026-12-12: a code block that
+        spells data-key= used to switch lean on, and leanRail() then closed the summaries rail)."""
+        base = json.loads(json.dumps(self.summaries_only))
+        fig = json.loads(json.dumps(base))
+        fig["sections"][0]["blocks"].append({"type": "figure", "src": "sample-figure.png", "caption": "圖",
+                                             "shows": "示意"})
+        bare = json.loads(json.dumps(base))
+        for s in bare["sections"]:
+            s.pop("summary"), s.pop("takeaways")
+        spelled = json.loads(json.dumps(base))
+        spelled["sections"][0]["blocks"].append({"type": "code", "lang": "html", "text": '<span data-key="x" class="tb">'})
+        got = {"summaries only": self._lean(base), "a figure": self._lean(fig), "nothing for the rail": self._lean(bare),
+               "a code block spelling data-key=": self._lean(spelled), "a glossary token (sample)": self._lean(self.content)}
+        print(f"\n  [look] lean rail emitted: {got}")
+        self.assertEqual(got, {"summaries only": False, "a figure": True, "nothing for the rail": True,
+                               "a code block spelling data-key=": False, "a glossary token (sample)": True})
+
+    def test_style_guard_covers_the_look_css(self):
+        saved_a, saved_g = render_mod.ARTICLE_CSS, dict(render_mod.GROUND_CSS)
+        try:
+            render_mod.ARTICLE_CSS = saved_a + "/* </style> */\n"
+            with self.assertRaises(ValueError):
+                render_mod.render(self.content, SAMPLE.parent, self.tmp / "guard.html", look="article", ground="xuan")
+            render_mod.ARTICLE_CSS = saved_a
+            render_mod.GROUND_CSS["grid"] = saved_g["grid"] + "/* </style> */\n"
+            with self.assertRaises(ValueError):
+                render_mod.render(self.content, SAMPLE.parent, self.tmp / "guard.html", look="article", ground="grid")
+        finally:
+            render_mod.ARTICLE_CSS = saved_a
+            render_mod.GROUND_CSS.clear()
+            render_mod.GROUND_CSS.update(saved_g)
+
+    def test_browser_alignment_and_lean_rail(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright absent")
+        forced = self.tmp / "summaries-forced-lean.html"
+        forced.write_text(self.so.read_text(encoding="utf-8").replace('data-look="article">',
+                                                                        'data-look="article" data-rail="lean">', 1),
+                          encoding="utf-8", newline="\n")
+        no_center = self.tmp / "xuan-no-carrier-measure.html"
+        no_center.write_text(self.pages["xuan"].replace(render_mod.ARTICLE_CSS, ""), encoding="utf-8", newline="\n")
+        for g in ("xuan", "grid", "none"):
+            (self.tmp / f"{g}.html").write_text(self.pages[g], encoding="utf-8", newline="\n")
+        theme = render_mod._vendor("theme.css")
+        swapped = self.tmp / "grid-override-before-theme.html"     # mutant: the override placed before theme.css
+        swapped.write_text(self.pages["grid"].replace(theme + render_mod.GROUND_CSS["grid"],
+                                                      render_mod.GROUND_CSS["grid"] + theme, 1),
+                           encoding="utf-8", newline="\n")
+        self.assertNotEqual(swapped.read_text(encoding="utf-8"), self.pages["grid"], "the mutant must differ")
+        ground = """() => { const s = getComputedStyle(document.body, '::before');
+                     return s.display + ' | ' + s.backgroundSize + ' | ' + s.backgroundImage.slice(0, 22); }"""
+        lefts = """() => ['.box.def', '.guide', 'section.ch'].map(s => Math.round(document.querySelector('main > ' + s).getBoundingClientRect().left))"""
+        rail = """() => getComputedStyle(document.getElementById('rail')).display + ' ' +
+                   (document.querySelector('#railbody .rx') ? 'takeaways' : 'empty')"""
+        with sync_playwright() as pw:
+            br = pw.chromium.launch()
+            pg = br.new_page(viewport={"width": 1707, "height": 830})
+            got = {}
+            for name, path, js in (("xuan", self.tmp / "xuan.html", lefts), ("no-measure", no_center, lefts),
+                                   ("summaries", self.so, rail), ("forced-lean", forced, rail),
+                                   ("g-xuan", self.tmp / "xuan.html", ground), ("g-grid", self.tmp / "grid.html", ground),
+                                   ("g-none", self.tmp / "none.html", ground), ("g-swapped", swapped, ground),
+                                   ("g-plain", self.tmp / "plain.html", ground)):
+                if name == "g-plain":
+                    path.write_text(self.pages["plain"], encoding="utf-8", newline="\n")
+                pg.goto(path.as_uri())
+                pg.wait_for_timeout(250)
+                got[name] = pg.evaluate(js)
+            br.close()
+        print(f"\n  [look] left edges purpose/guide/section: with carrier measure {got['xuan']}, without {got['no-measure']}"
+              f"\n  [look] summaries-only rail: as built {got['summaries']!r}, lean forced {got['forced-lean']!r}")
+        self.assertEqual(len(set(got["xuan"])), 1, "purpose box, guide and sections share one left edge")
+        self.assertGreater(len(set(got["no-measure"])), 1, "control: without the carrier rule the edges differ")
+        self.assertEqual(got["summaries"], "block takeaways")
+        self.assertTrue(got["forced-lean"].startswith("none"), "control: the lean rail closes a summaries-only rail")
+        print("  [look] body::before display | size | image: " + "; ".join(f"{k[2:]} {got[k]}" for k in got if k[:2] == "g-"))
+        self.assertTrue(got["g-xuan"].startswith("block") and "svg" in got["g-xuan"], got["g-xuan"])
+        self.assertTrue(got["g-grid"].startswith("block | 24px 24px") and "linear-gradient" in got["g-grid"], got["g-grid"])
+        self.assertTrue(got["g-none"].startswith("none"), got["g-none"])
+        self.assertTrue(got["g-plain"].startswith("none"), got["g-plain"])
+        # control: theme.css sets the image after an override placed before it, so the image falls back to xuan's svg
+        self.assertNotIn("linear-gradient", got["g-swapped"], "control: an override before theme.css loses the image")
+        self.assertIn("svg", got["g-swapped"])
 
 
 if __name__ == "__main__":

@@ -77,6 +77,15 @@ status: live 2026-09-04 · owner: 使用者裁決（寬度缺陷診斷 `outputs/
 折行 5、空白 354 px，必須 WARN）、`fixtures/known-good-side-wide.html`（同頁拿掉上限，折行 0、空白 32 px，必須 PASS），
 斷言量到的折行數與空白值；實例正對照是機台操作筆記站 commit `d7cc85e` 的機台頁（折行 2、空白 194 px）。
 
+**文字欄被擠成直條（`defect_squeezed_text_block`，2026-12-16）**：網格或彈性排版的一列裡，文字欄沒有最小寬度，旁邊的
+長標題就把它擠到幾個字寬（作者網站的一個列表頁的說明被擠成 0 寬、約 1,700 px 高，其他檢查全過）。量法：整頁每個
+元素，自己的文字（直接子文字節點）去掉空白 ≥ `min_chars`（20）字，寬度小於自身字級的 `max_em`（4）倍就算，嚴重度 WARN；
+每個檢視寬度都量，所有頁型都適用，隱藏、`[data-fill-ignore]` 與直書元素不算；寬 0 但有高度的元素也算（擠壓的極端）。
+對照：`fixtures/known-bad-text-squeeze.html`（說明欄 `minmax(0, 1fr)`，量到寬 0 em、高 936 px，必須 WARN）、
+`fixtures/known-good-text-squeeze.html`（同頁加下限 `minmax(min(16em, 100%), 1fr)`，0 個被擠，必須 PASS），斷言被擠數量與
+最窄寬度；實例正對照是作者網站的一個列表頁換回整句標題的版本（三個檢視寬度都量到寬 0、高 1,782 px），現行版三個
+寬度都是 0 個被擠。
+
 **區塊層級升格**：某個選擇器的「較窄靠左區塊」被人回報過一次後，把選擇器前綴寫進
 `block_fail_selectors`，該類發現從 WARN 變 FAIL。
 

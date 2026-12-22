@@ -11,13 +11,29 @@
   --mono:"IBM Plex Mono","Consolas","Courier New",monospace;
   --sans:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
   --serif:"Noto Serif TC","Noto Sans TC","Microsoft JhengHei",serif;
+  /* Alias tokens are NOT declared here: --display (title + chapter heading face), --ink-2 (secondary ink),
+     --line-strong (stronger rule), --chrome-bg (article-look nav/rail ground). Each rule reads var(--alias,var(--base)),
+     so an unset alias follows its base where the base is resolved. Declared here as var(--base), it froze the :root
+     value, and a host that set --paper lower than :root left the nav and rail on the old paper (review 2026-12-13). */
+  --measure:none;                                /* prose measure; only the article look (SH-22) reads it */
   /* Column widths (WC-P5-03): the layout reads --nav-w and --rail-w only. site.js writes the user's choice to
-     --nav-w-set / --rail-w-set; unset = these defaults. The rail exists from 1500 px up (see the media query). */
+     --nav-w-set / --rail-w-set; unset = these defaults. */
   --nav-w:var(--nav-w-set,310px);
   --rail-w:0px;
+  /* Rail switch (SH-22): a media query cannot read a custom property, so the rail's breakpoint is not a token.
+     Instead every rule that depends on "is the rail shown" reads these three values, and ONE block per look turns
+     them on (1500 px here, 1200 px in the article look below). site.js reads --rail-display, never a literal. */
+  --rail-w-on:var(--rail-w-set,clamp(220px,16vw,300px));
+  --rail-display:none;      /* #rail, its handle and its toggle */
+  --xflow-display:grid;     /* the in-flow chapter-links copy (SH-20): shown while the rail is not */
+  /* Ground layer (SH-26): off by default; a theme turns it on with --ground-display:block and picks an image from the
+     menu below (--ground-xuan, --ground-grid) or its own, with the size, opacity and blend that image wants. */
+  --ground-display:none; --ground-image:none; --ground-size:auto; --ground-opacity:1; --ground-blend:normal;
+  /* a ground theme sets --chrome-bg:transparent so the nav and rail show the ground (alias, see above) */
 }
+@media (min-width:1500px){:root{--rail-w:var(--rail-w-on);--rail-display:block;--xflow-display:none;}}
 html.nav-off{--nav-w:0px;}
-html.rail-off{--rail-w:0px;}
+html.rail-off{--rail-w:0px;--xflow-display:grid;}
 /* prose-doc-layer.css (loaded last) sizes #side and its main margin from --pdl-side-w, declared on :root; this rule is one
    step more specific, so the shared layer follows --nav-w without being edited */
 html:root{--pdl-side-w:var(--nav-w);}
@@ -40,19 +56,19 @@ main{margin-left:var(--nav-w);margin-right:calc(var(--rail-w) + var(--pin-w,0px)
    on screen instead of the whole document (long MathML chapters made every drag frame a full-page layout).
    `auto` remembers each chapter's last rendered height; 1500px is only the first estimate. */
 main section.ch{content-visibility:auto;contain-intrinsic-size:auto 1500px;}
-#rail{display:none;position:fixed;right:0;top:0;bottom:0;width:var(--rail-w);overflow:auto;z-index:40;
+#rail{display:var(--rail-display);position:fixed;right:0;top:0;bottom:0;width:var(--rail-w);overflow:auto;z-index:40;
       background:var(--plate);border-left:1px solid var(--line);padding:18px 16px 60px;font-family:var(--sans);font-size:14px;line-height:1.5;}
 #rail .rt{font-size:14px;color:var(--muted);}
 #rail .rs{font-weight:700;font-size:14px;margin:2px 0 8px;}
 #rail h3{font-size:14px;margin:14px 0 4px;padding-left:8px;border-left:3px solid var(--glass);}
-#rail .gl-row{grid-template-columns:auto 1fr;font-size:14px;}
+#rail .gl-row{grid-template-columns:fit-content(50%) 1fr;font-size:14px;} /* a long term may take at most half the rail, so its definition is never squeezed to a few characters */
 #rail .eqm{overflow-x:auto;overflow-y:hidden;margin:2px 0 12px;padding:4px 0;font-size:15px;}   /* SH-21 cited equation */
 #rail .eqm math{display:block;margin:0;}
 #rail .gl-k math{font-size:15px;}
 #rail .rnone{color:var(--muted);font-size:13px;}
+#rail .rs.rs-none{font-weight:400;color:var(--muted);}   /* 本節沒有代號: was an inline style on .rs; same look */
 #rail a.rf{font-size:14px;}   /* the link look is shared with the chapter links: see .xlinks ul.xl a below */
-@media (min-width:1500px){:root{--rail-w:var(--rail-w-set,clamp(220px,16vw,300px));} #rail{display:block;}
-  html.rail-off{--rail-w:0px;} html.rail-off #rail{visibility:hidden;padding-left:0;padding-right:0;border-left:none;overflow:hidden;}}
+html.rail-off #rail{visibility:hidden;padding-left:0;padding-right:0;border-left:none;overflow:hidden;}
 @media (min-width:921px){html.nav-off #side{visibility:hidden;padding-left:0;padding-right:0;border-right:none;overflow:hidden;}}
 @media (max-width:920px){#side{position:static;width:auto;border-right:none;border-bottom:1px solid var(--line);}
   main{margin-left:0;padding:20px 16px 80px;}}
@@ -72,16 +88,15 @@ main section.ch{content-visibility:auto;contain-intrinsic-size:auto 1500px;}
   .hdl-nav,.tgl-nav{display:block;}
   .hdl-nav{left:max(0px,calc(var(--nav-w) - 5px));}
   .tgl-nav{left:max(0px,calc(var(--nav-w) - 10px));}}
-@media (min-width:1500px){
-  .hdl-rail,.tgl-rail{display:block;}
-  .hdl-rail{right:max(0px,calc(var(--rail-w) - 5px));}
-  .tgl-rail{right:max(0px,calc(var(--rail-w) - 10px));}}
+.hdl-rail,.tgl-rail{display:var(--rail-display);}
+.hdl-rail{right:max(0px,calc(var(--rail-w) - 5px));}
+.tgl-rail{right:max(0px,calc(var(--rail-w) - 10px));}
 header.pagehead .eyebrow{font-family:var(--sans);font-size:14px;color:var(--muted);}
-header.pagehead .edition-banner{font-family:var(--sans);font-size:13px;color:var(--muted);margin:-10px 0 18px;}
-h1.title{font-family:var(--serif);font-size:clamp(26px,3.2vw,38px);font-weight:600;margin:0 0 18px;line-height:1.3;}
+header.pagehead .edition-banner{font-family:var(--sans);font-size:13px;color:var(--muted);margin-top:-10px;margin-bottom:18px;}
+h1.title{font-family:var(--display,var(--serif));font-size:clamp(26px,3.2vw,38px);font-weight:600;margin:0 0 18px;line-height:1.3;}
 .lead{font-size:17px;color:var(--ink);}
 section.ch{margin-top:56px;padding-top:14px;border-top:3px solid var(--glass);}
-section.ch > h2{font-family:var(--serif);font-size:clamp(22px,2.4vw,30px);font-weight:600;margin:0 0 4px;}
+section.ch > h2{font-family:var(--display,var(--serif));font-size:clamp(22px,2.4vw,30px);font-weight:600;margin:0 0 4px;}
 section.ch > .chsub{font-family:var(--sans);font-size:14px;color:var(--muted);margin-bottom:14px;}
 h3{font-family:var(--serif);font-size:19px;font-weight:600;margin:34px 0 8px;padding-left:10px;border-left:4px solid var(--glass);}
 h4{font-family:var(--serif);font-size:15px;font-weight:600;margin:20px 0 4px;color:var(--glass);}
@@ -149,6 +164,17 @@ a.xr{text-decoration-style:dotted;text-underline-offset:3px;}
   border-radius:2px;padding:1px 10px;line-height:1.5;cursor:pointer;text-decoration:none;}
 #refcard .cact a:hover,#refcard .cact button:hover,.pcard .cact a:hover,.pcard .cact button:hover{background:var(--glass-bg);}
 .pcard .cact .cx{margin-left:auto;}
+/* SH-27: tiers on a term — the pin hint line (T1), the pinned term card's definition and full list (T2 + T3) */
+#refcard .rmore{display:block;font:inherit;color:var(--glass);background:none;border:none;padding:0;margin-top:6px;cursor:pointer;
+  text-decoration:underline dotted;text-underline-offset:3px;}
+.pcard .rd{margin-top:2px;}
+.pcard .ro{color:var(--muted);margin-top:4px;}
+.rx{margin:6px 0 0;padding-left:1.2em;}
+.rx li{margin:2px 0;} .rxs{color:var(--muted);}
+.gl-r{color:var(--muted);margin-left:.5em;}
+.gl-more{font:inherit;font-size:13px;color:var(--glass);background:none;border:1px solid var(--glass);border-radius:2px;padding:0 8px;
+  margin-left:.5em;cursor:pointer;}
+.gl-row .rx{font-size:13px;}
 #pins{position:fixed;z-index:90;top:12px;right:calc(var(--rail-w,0px) + 14px);width:min(340px,38vw);max-height:calc(100vh - 56px);overflow:auto;
   display:flex;flex-direction:column;gap:8px;pointer-events:none;}
 #pins:empty{display:none;}
@@ -206,11 +232,17 @@ main .xlinks .xh{font-family:var(--sans);font-weight:700;padding-left:0;border-l
 .xlinks details.xmore > summary{cursor:pointer;color:var(--muted);padding:3px 0;width:max-content;}
 #rail .xlinks{margin-top:18px;padding-top:6px;border-top:1px solid var(--line);}
 /* in-flow: the two lists (.xg) side by side when there is room, never one entry split across columns */
-main .xlinks.x-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));column-gap:32px;
+main .xlinks.x-flow{display:var(--xflow-display);grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));column-gap:32px;
   margin-top:56px;padding-top:4px;border-top:1px solid var(--line);}
 main .xlinks.x-flow > .xg{min-width:0;}
 main .xlinks.x-flow + nav.pager{margin-top:24px;}
-@media (min-width:1500px){main .xlinks.x-flow{display:none;} html.rail-off main .xlinks.x-flow{display:grid;}}
+/* SH-23 merged list (site_links.xlinks_html(..., merged=True)): one list, a small direction tag above each title;
+   in flow it runs in two columns, an entry never split across them */
+.xlinks .xd{display:block;font-size:12px;line-height:1.4;color:var(--muted);}
+.xlinks .xd-both{color:var(--glass);}
+.xlinks .xt{display:block;}
+.xlinks .xg.merged ul.xl li{break-inside:avoid;}
+main .xlinks.x-flow .xg.merged ul.xl{columns:2 15em;column-gap:32px;}
 footer.buildinfo{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);font-family:var(--sans);font-size:14px;color:var(--muted);}
 footer.buildinfo p{margin:2px 0;}
 /* content update stamp (SH-16): p.upd = "最後更新 <time>：what"; site.js adds span.upd-new while the date is within
@@ -254,6 +286,77 @@ details.quiz .qa{padding-bottom:6px;}
   html.drawer{scroll-padding-top:52px;}
 }
 @media (prefers-reduced-motion:reduce){#side{transition:none !important;}}
+/* SH-24 reading tools (opt-in by markup; nothing here applies to a page without it): the reading-progress bar
+   [data-progress] and a glossary button [data-gloss] that opens #gloss like the G key */
+.sidetools{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:13px;color:var(--muted);}
+.progress{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-variant-numeric:tabular-nums;}
+.progress[hidden]{display:none;}
+.progress .bar{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden;max-width:9rem;}
+.progress .bar > span{display:block;height:100%;background:var(--glass);transform-origin:left;transform:scaleX(0);transition:transform .2s ease;}
+@media (prefers-reduced-motion:reduce){.progress .bar > span{transition:none;}}
+button.glossbtn{font:inherit;font-size:13px;color:var(--glass);background:none;border:1px solid var(--line-strong,var(--line));border-radius:3px;
+  padding:1px 8px;cursor:pointer;white-space:nowrap;}
+button.glossbtn:hover{border-color:var(--glass);background:var(--glass-bg);}
+#rail button.glossbtn{float:right;margin:0 0 6px 8px;}
+/* ---- SH-22 article look: <html data-look="article">. The selector-level half of a look; the values (palette, faces,
+   --measure, --pdl-* scale) come from the host's theme.css, loaded after this file and before prose-doc-layer.css.
+   Whitespace separates instead of bars, sans text, one centred measure that figures and tables share, a slim
+   pager, a table-of-contents rule in the nav, and the rail from 1200 px. A page without the attribute is untouched. */
+@media (min-width:1200px){[data-look="article"]{--rail-w:var(--rail-w-on);--rail-display:block;--xflow-display:none;}}
+[data-look="article"] body{font-family:var(--sans);}
+[data-look="article"] #side{background:var(--chrome-bg,var(--paper));padding:24px 18px 40px;}
+/* drawer covers text: the nav ground is painted over opaque paper (unset or transparent = paper, a colour = that colour).
+   Two longhands, not the shorthand: a --chrome-bg that is no colour (none, an image) voids only the gradient layer. */
+@media (max-width:920px){[data-look="article"] #side{background-color:var(--paper);
+  background-image:linear-gradient(var(--chrome-bg,transparent),var(--chrome-bg,transparent));}}
+[data-look="article"] #side h1{font-family:var(--display,var(--serif));margin-bottom:4px;}
+[data-look="article"] #side a:hover{color:var(--glass);}
+[data-look="article"] #side a[data-sec]{color:var(--muted);border-left:2px solid var(--line);padding:4px 0 4px 12px;}
+[data-look="article"] #side a.l3[data-sec]{padding-left:24px;}
+[data-look="article"] #side a[data-sec][data-state="read"]{color:var(--ink-2,var(--ink));}
+[data-look="article"] #side a[data-sec].cur{color:var(--ink);font-weight:700;border-left-color:var(--glass);}
+[data-look="article"] #side a[data-sec]:hover{color:var(--glass);}
+[data-look="article"] #rail{background:var(--chrome-bg,var(--paper));padding:24px 18px 60px;}
+[data-look="article"] h1.title{font-size:32px;font-weight:700;}
+[data-look="article"] section.ch{margin-top:72px;padding-top:20px;border-top:1px solid var(--line);}
+[data-look="article"] section.ch > h2{font-weight:700;line-height:1.35;}
+[data-look="article"] h3{font-family:var(--sans);font-weight:700;line-height:1.4;}
+[data-look="article"] h4{font-family:var(--sans);font-size:17px;font-weight:700;color:var(--ink);}
+/* One column: the section box itself takes the measure, so its rule line, prose, tables and figures share one left
+   edge at every width and rail state. A table wraps inside the measure and grows taller; one that still cannot fit
+   scrolls inside its .twrap. Nothing breaks out (a wider table or figure misaligned every page whose column was
+   wider than the measure, 2026-12-02). */
+[data-look="article"] main > header.pagehead > *,[data-look="article"] main section.ch,[data-look="article"] main > .xlinks,
+[data-look="article"] main > nav.pager,[data-look="article"] main > footer{max-width:var(--measure);margin-left:auto;margin-right:auto;}
+[data-look="article"] nav.pager{padding-top:12px;}
+[data-look="article"] nav.pager .pg{gap:0;border:none;border-radius:0;background:none;}
+[data-look="article"] nav.pager .pg:not(.empty){padding:4px 0;}
+/* ---- SH-25 lean rail: <html data-rail="lean">. The rail carries only what the nav does not: no section-title line
+   while the nav is shown, no "no tokens here" line, and the related-chapter list only at the page end. site.js adds
+   .no-tokens (page has no decorated token: the hint bar about them goes) and .rail-none (nothing for the rail at all:
+   no token, figure or numbered equation; the rail stays closed and main takes its width). Placed after the article
+   look so that its --xflow-display wins by order. A page without the attribute is untouched. */
+[data-rail="lean"]{--xflow-display:grid;}
+[data-rail="lean"] #rail .xlinks{display:none;}
+[data-rail="lean"]:not(.nav-off) #railhead .rs{display:none;}
+[data-rail="lean"] #rail .rs-none{display:none;}
+[data-rail="lean"].no-tokens #hint{display:none;}
+html[data-rail="lean"].rail-none{--rail-w:0px;--rail-display:none;}
+/* ---- SH-26 ground layer: a fixed layer under the page (html has no background, so body's colour is the canvas and
+   this layer paints above it). Menu values: --ground-xuan, three tiles of SVG fractal noise read as xuan paper (no
+   image file, no generated picture; values from the author's personal-site ground layer, source commit named in
+   item.json provenance), wants --ground-opacity:.3 and --ground-blend:multiply; --ground-grid, a manuscript-paper
+   square grid in --line, wants --ground-size:24px 24px. Off in print and forced colours. */
+:root{
+  --ground-xuan:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0117 .1758' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .38 0 0 0 0 .30 0 0 0 1.5 -.98'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.80078' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .31 0 0 0 0 .24 0 0 0 .8 -.36'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1024' height='1024'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.00390625' numOctaves='3' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .50 0 0 0 0 .40 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  --ground-grid:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+}
+body::before{content:"";display:var(--ground-display);position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:var(--ground-image);background-size:var(--ground-size);opacity:var(--ground-opacity);mix-blend-mode:var(--ground-blend);}
+@media print, (forced-colors:active){body::before{display:none;}}
 @media print{#navbar,#scrim{display:none !important;} details.quiz{break-inside:avoid;}
   details.quiz::details-content{content-visibility:visible;display:block;}}   /* answers print even without site.js */
 @media print{#side,#hint,#backpill,#gloss,#refcard,#rail,#pins,.hdl,.tgl{display:none !important;} main{margin:0;max-width:none;}

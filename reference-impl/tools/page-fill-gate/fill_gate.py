@@ -136,8 +136,15 @@ CONSISTENCY_CONTROLS = {"known-bad-consistency-prefix.html": "consistency-bad",
 # Squeezed-side-panel pair (2026-11-17): the same three-column page (nameplate | prose | TOC), capped at 1000 px
 # (bad: side labels wrap, voids >= 300 px at 1707) or spanning the window (good). Asserted on the wrapped-label
 # count and the void, not on the label (squeeze_control_problems).
-SQUEEZE_CONTROLS = {"known-bad-side-squeeze.html": "squeeze-bad", "known-good-side-wide.html": "squeeze-good"}
-ALL_CONTROLS = {**CONTROLS, **CONSISTENCY_CONTROLS, **SQUEEZE_CONTROLS}
+# Third member (2026-12-16): the capped page again, its side panel holding one-line tag chips whose 12 px count follows
+# a 17 px label; must read 0 wrapped (a count of distinct glyph tops read each chip as two lines).
+SQUEEZE_CONTROLS = {"known-bad-side-squeeze.html": "squeeze-bad", "known-good-side-wide.html": "squeeze-good",
+                    "known-good-side-mixed-size.html": "squeeze-mixed-good"}
+# Squeezed-text-block pair (2026-12-16): one list head (number | long heading | lede) whose lede track is minmax(0, 1fr)
+# (bad: the lede is crushed to ~1 character) or minmax(min(16em, 100%), 1fr) (good). Asserted on the squeezed count and
+# the narrowest width in em, with the measured block count, not on the label (text_squeeze_control_problems).
+TEXT_SQUEEZE_CONTROLS = {"known-bad-text-squeeze.html": "text-squeeze-bad", "known-good-text-squeeze.html": "text-squeeze-good"}
+ALL_CONTROLS = {**CONTROLS, **CONSISTENCY_CONTROLS, **SQUEEZE_CONTROLS, **TEXT_SQUEEZE_CONTROLS}
 # Phone-width pair (2026-11-15): measured at the phone viewport only, so kept apart from the desktop controls.
 # The bad one is a bare 900 px table, the good one the same table inside an overflow-x:auto box. Asserted on the
 # overflow VALUE (bad > phone_control_min_px, good <= tolerance), not on the label (phone_control_problems).
@@ -388,7 +395,21 @@ def control_want(label: str) -> tuple:
     every duplicate in that author's CSS (its values are asserted instead); everything else PASSes."""
     if label.startswith("known-bad"):
         return ("FAIL",)
-    return {"consistency-bad": ("WARN",), "consistency-good": ("PASS", "WARN"), "squeeze-bad": ("WARN",)}.get(label, ("PASS",))
+    return {"consistency-bad": ("WARN",), "consistency-good": ("PASS", "WARN"), "squeeze-bad": ("WARN",),
+            "text-squeeze-bad": ("WARN",)}.get(label, ("PASS",))
+
+
+def text_squeeze_control_problems(label: str, row: dict, reg: dict) -> list[str]:
+    """Value-level assertions for the squeezed-text-block pair. Both must have MEASURED blocks (a page where no block
+    was found proves nothing by its absence); bad: >= 1 squeezed and the narrowest under max_em; good: 0 squeezed."""
+    tq = row.get("text_squeeze") or {}
+    max_em = (reg.get("defect_squeezed_text_block") or {}).get("max_em", 4)
+    got = f"blocks {tq.get('blocks')}, squeezed {tq.get('squeezed')}, narrowest {tq.get('narrowest')} em"
+    if not tq.get("blocks"):
+        return [f"the check did not measure ({got})"]
+    if label == "text-squeeze-bad":
+        return [] if (tq["squeezed"] >= 1 and tq["narrowest"] is not None and tq["narrowest"] < max_em) else [f"want squeezed >= 1 under {max_em} em; got {got}"]
+    return [] if tq["squeezed"] == 0 else [f"want squeezed 0; got {got}"]
 
 
 def squeeze_control_problems(label: str, row: dict, reg: dict) -> list[str]:
@@ -626,8 +647,21 @@ MEASURE_JS = r"""(opts) => {
       if (out.page.maxR != null) out.page.fill = +((out.page.maxR - out.page.minL) / (areaR - areaL)).toFixed(3);
     }
     // ---- squeezed side panel (2026-11-17): short labels wrapped while the page leaves both sides empty ----
-    // Lines are counted from the text's own line boxes (Range.getClientRects, distinct tops), not from height,
-    // so padding, icons and line-height cannot fake a wrap. Only visible leaves with their own text count.
+    // Lines are counted from the text's own glyph boxes (Range.getClientRects), not from height, so padding, icons and
+    // line-height cannot fake a wrap. Boxes whose vertical ranges overlap by more than half the shorter one are ONE
+    // line: a smaller run on the same baseline (a 12 px count after a 17 px label) starts a few px lower, and counting
+    // distinct tops read it as a second line (2026-12-16, a site's home page chips; control
+    // known-good-side-mixed-size.html). Only visible leaves with their own text count.
+    const lineCount = rects => {
+      const boxes = rects.filter(q => q.width > 0.5 && q.height > 0.5).sort((a, b) => a.top - b.top);
+      let n = 0, top = 0, bottom = -Infinity;
+      for (const q of boxes) {
+        const overlap = Math.min(bottom, q.bottom) - Math.max(top, q.top);
+        if (n && overlap > 0.5 * Math.min(q.height, bottom - top)) { top = Math.min(top, q.top); bottom = Math.max(bottom, q.bottom); continue; }
+        n++; top = q.top; bottom = q.bottom;
+      }
+      return n;
+    };
     if (opts.squeezeSel) {
       // A fixed box floats over the page (a corner panel, a drawer): it is not a column the page cap squeezed.
       const overlay = p => { for (let e = p; e && e !== html; e = e.parentElement) if (cs(e).position === 'fixed') return true; return false; };
@@ -639,9 +673,9 @@ MEASURE_JS = r"""(opts) => {
         if (t.length < 2 || t.length > opts.squeezeMax) continue;
         const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
         const rg = document.createRange(); rg.selectNodeContents(el);
-        const tops = new Set(Array.from(rg.getClientRects()).filter(q => q.width > 0.5).map(q => Math.round(q.top / 3)));
+        const lines = lineCount(Array.from(rg.getClientRects()));
         labels++;
-        if (tops.size >= 2) items.push({text: t.slice(0, 24), lines: tops.size, panel: p.tagName.toLowerCase() + (p.className && typeof p.className === 'string' ? '.' + p.className.trim().split(/\s+/)[0] : '')});
+        if (lines >= 2) items.push({text: t.slice(0, 24), lines, panel: p.tagName.toLowerCase() + (p.className && typeof p.className === 'string' ? '.' + p.className.trim().split(/\s+/)[0] : '')});
       }
       out.squeeze = {panels: panels.length, labels, wrapped: items.length, items: items.slice(0, 6),
                      void: Math.min(out.page.leftVoid, out.page.rightVoid)};
@@ -664,6 +698,29 @@ MEASURE_JS = r"""(opts) => {
                   text: (el.textContent || '').replace(/\s+/g, '').slice(0, 40)});
     }
     out.overflow = {total: items.length, items: items.slice(0, 8)};
+  }
+  // ---- squeezed text block (2026-12-16): a paragraph crushed into a column a few characters wide ----
+  // A grid or flex row whose text cell has no lower bound gives way to a long sibling: a list page set a one-sentence
+  // heading beside its lede and the lede became one character wide and ~1,700 px tall, while every other check PASSed.
+  // Whole document, every viewport. Only an element whose OWN text (its direct text nodes) has >= minChars non-space
+  // characters counts as a block; its width is read in its own em (font size), so a small caption and a large lede compare alike.
+  if (opts.textSqueeze) {
+    const ts = opts.textSqueeze, items = []; let blocks = 0;
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.closest('script,style,[hidden],[data-fill-ignore]')) continue;
+      const own = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, '');
+      if (own.length < ts.minChars) continue;
+      const s = cs(el);
+      if (s.display === 'none' || s.visibility === 'hidden' || !/^horizontal/.test(s.writingMode)) continue;
+      // no height = no box (display: contents, an empty inline); a zero WIDTH with height is the defect at its extreme (the
+      // calibration fixture's lede measured 0 x 936 px, and a width filter here let it PASS)
+      const r = el.getBoundingClientRect(); if (r.height < 1) continue;
+      blocks++;
+      const em = r.width / (parseFloat(s.fontSize) || 16);
+      if (em < ts.maxEm) items.push({sel: el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : ''),
+                                     text: own.slice(0, 20), em: +em.toFixed(1), w: Math.round(r.width), h: Math.round(r.height)});
+    }
+    out.textSqueeze = {blocks, squeezed: items.length, items: items.slice(0, 6), narrowest: items.length ? Math.min(...items.map(i => i.em)) : null};
   }
   return out;
 }"""
@@ -1157,6 +1214,14 @@ def verdict(meas: dict, reg: dict, forced_class: str | None = None) -> dict:
         reasons.append(f"{sq['wrapped']} short side-panel label(s) wrap while both page voids are >= {sq['void']}px "
                        f"(widen the side columns or lift the page cap): "
                        + "; ".join(f"{i['panel']} '{i['text']}' {i['lines']} lines" for i in sq["items"][:3]))
+    tq, tq_rule = meas.get("textSqueeze") or {}, reg.get("defect_squeezed_text_block") or {}
+    if tq.get("squeezed"):
+        sev = tq_rule.get("severity", "WARN")
+        if sev == "FAIL" or status == "PASS":
+            status = sev
+        reasons.append(f"{tq['squeezed']} text block(s) of >= {tq_rule.get('min_chars', 20)} characters squeezed under "
+                       f"{tq_rule.get('max_em', 4)} em wide (give the column a minimum width or let it wrap below its neighbour): "
+                       + "; ".join(f"{i['sel']} '{i['text']}' {i['em']} em x {i['h']}px" for i in tq["items"][:3]))
     if inferred:
         # An inferred class caps the verdict at WARN in BOTH directions, fixed
         # 2026-09-08. The downgrade used to apply only to FAIL, so a page whose
@@ -1303,7 +1368,9 @@ def gate_paths(targets, viewports=None, forced_class=None, reg=None, controls=Tr
                             "overflowSel": ", ".join(reg.get("defect_clipped_overflow", {}).get("selectors", [])),
                             "overflowTol": reg.get("defect_clipped_overflow", {}).get("tolerance_px", 2),
                             "squeezeSel": ", ".join(reg.get("defect_squeezed_side_panel", {}).get("selectors", [])),
-                            "squeezeMax": reg.get("defect_squeezed_side_panel", {}).get("max_label_chars", 24)}
+                            "squeezeMax": reg.get("defect_squeezed_side_panel", {}).get("max_label_chars", 24),
+                            "textSqueeze": {"minChars": reg.get("defect_squeezed_text_block", {}).get("min_chars", 20),
+                                            "maxEm": reg.get("defect_squeezed_text_block", {}).get("max_em", 4)}}
                     meas = page.evaluate(MEASURE_JS, opts)
                     if not cls_for_scope and reg["classes"].get(meas["cls"], {}).get("scope"):
                         opts["scope"] = reg["classes"][meas["cls"]]["scope"]; meas = page.evaluate(MEASURE_JS, opts)
@@ -1346,6 +1413,7 @@ def gate_paths(targets, viewports=None, forced_class=None, reg=None, controls=Tr
                                  "areas": [{k: x.get(k) for k in ("index", "id", "n", "reach", "fill", "findings_total", "forced")} for x in (meas.get("scopes") or [])],
                                  "overflow": (meas.get("overflow") or {}).get("items", []),
                                  "squeeze": meas.get("squeeze"),
+                                 "text_squeeze": meas.get("textSqueeze"),
                                  # in-page consistency findings under their own keys (None = not computed at this viewport)
                                  "sibling_drift": cons.get("siblings"),
                                  "duplicate_rules": None if dup is None else {
@@ -1378,6 +1446,11 @@ def gate_paths(targets, viewports=None, forced_class=None, reg=None, controls=Tr
                                        " — instrument fault, no verdict is valid")
             if label in SQUEEZE_CONTROLS.values():
                 bad = squeeze_control_problems(label, got[0], reg)
+                if bad:
+                    raise RuntimeError(f"fill-gate calibration: {label} control read the wrong VALUES ({bad[0]})"
+                                       " — instrument fault, no verdict is valid")
+            if label in TEXT_SQUEEZE_CONTROLS.values():
+                bad = text_squeeze_control_problems(label, got[0], reg)
                 if bad:
                     raise RuntimeError(f"fill-gate calibration: {label} control read the wrong VALUES ({bad[0]})"
                                        " — instrument fault, no verdict is valid")

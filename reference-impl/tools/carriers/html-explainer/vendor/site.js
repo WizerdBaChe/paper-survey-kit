@@ -122,8 +122,38 @@
     var d = document.createElement('div'); d.textContent = e.d; card.appendChild(d);
     if (e.o && e.o.length){ var o = document.createElement('div'); o.className = 'ro'; o.textContent = '又作：' + e.o.join('、'); card.appendChild(o); }
     if (e.s){ var j = document.createElement('div'); j.className = 'rj'; j.textContent = '點擊跳至定義處 · Backspace 返回'; card.appendChild(j); }
+    /* SH-27 (T1): only an entry with full-tier content (x) offers the pin, as one hint line; without x the card is as before */
+    if (hasFull(e) && pins){
+      curKey = 'term:' + sp.dataset.key; card.setAttribute('role', 'group'); card.setAttribute('aria-label', e.t);
+      var h = document.createElement('button'); h.type = 'button'; h.className = 'cpin rmore'; h.textContent = 'P 釘選看完整'; card.appendChild(h);
+    }
     card.style.display = 'block';
     place(sp);
+  }
+  /* SH-27: x = full-tier points (strings or {text, src}), r = a source label; both optional */
+  function hasFull(e){ return !!(e && Array.isArray(e.x) && e.x.length); }
+  function fullText(x){ return typeof x === 'string' ? x : (x && x.text) || ''; }
+  function fullList(e){
+    var ul = document.createElement('ul'); ul.className = 'rx';
+    e.x.forEach(function(x){
+      var li = document.createElement('li'); li.textContent = fullText(x);
+      if (x && x.src){ var s = document.createElement('span'); s.className = 'rxs'; s.textContent = '（' + x.src + '）'; li.appendChild(s); }
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+  /* SH-27 (T2 + T3): a pinned term card — title, definition, 又作, 出處, the full list, × */
+  function fillTerm(box, e){
+    box.textContent = '';
+    function div(cls, txt){ var d = document.createElement('div'); d.className = cls; d.textContent = txt; box.appendChild(d); return d; }
+    div('rt', e.t);
+    div('rd', e.d);
+    if (e.o && e.o.length) div('ro', '又作：' + e.o.join('、'));
+    if (e.r) div('rfrom', '出處：' + e.r);
+    box.appendChild(fullList(e));
+    var act = document.createElement('div'); act.className = 'cact';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'cx'; b.textContent = '×'; b.setAttribute('aria-label', '關閉這張釘選卡片');
+    act.appendChild(b); box.appendChild(act);
   }
   /* title, body, 出自, 前往 + (釘選 | ×): the same layout in the hover card and in a pinned card */
   function fillPreview(box, key, e, pinned){
@@ -149,12 +179,13 @@
   function showFor(sp){ if (sp.matches('a[data-pv]')) showPreview(sp); else showCard(sp); }
   function hideCard(){ card.style.display = 'none'; curKey = null; }
   function pinCurrent(){
-    if (!curKey || !PV[curKey]) return;
-    var key = curKey, e = PV[key];
+    var term = curKey && curKey.indexOf('term:') === 0 ? entryFor(curKey.slice(5)) : null;
+    if (!curKey || !(PV[curKey] || hasFull(term))) return;
+    var key = curKey, e = term || PV[key];
     Array.prototype.slice.call(pins.children).forEach(function(c){ if (c.dataset.key === key) pins.removeChild(c); });
     var pc = document.createElement('div'); pc.className = 'pcard'; pc.dataset.key = key;
     pc.setAttribute('role', 'group'); pc.setAttribute('aria-label', '釘選：' + e.t);
-    fillPreview(pc, key, e, true);
+    if (term) fillTerm(pc, e); else fillPreview(pc, key, e, true);
     pins.appendChild(pc);
     while (pins.children.length > 4) pins.removeChild(pins.firstChild);   /* the oldest drops */
     hideCard();
@@ -202,6 +233,13 @@
     if (x){ var pc = x.closest('.pcard'); if (pc && pc.parentNode) pc.parentNode.removeChild(pc); return; }
     var sp = t.closest && t.closest('.ref,.sym');
     if (sp){ var en = entryFor(sp.dataset.key); if (en && en.s) jumpTo(en.s); return; }
+    var gm = t.closest && t.closest('.gl-more');
+    if (gm){
+      var list = gm.nextElementSibling, open = gm.getAttribute('aria-expanded') !== 'true';
+      if (list) list.hidden = !open;
+      gm.setAttribute('aria-expanded', open ? 'true' : 'false'); gm.textContent = open ? '收合' : '展開完整';
+      return;
+    }
     var row = t.closest && t.closest('.gl-row.jump');
     if (row){ gloss.classList.remove('open'); jumpTo(row.dataset.sid); return; }
     var a = t.closest && t.closest('a[href]');
@@ -243,6 +281,13 @@
       b.appendChild(bb);
       if (e.o && e.o.length) b.appendChild(document.createTextNode('（又作 ' + e.o.join('、') + '）'));
       b.appendChild(document.createTextNode('：' + e.d));
+      /* SH-27 (T2 row, T3 in place): a source label when r exists; an expand button and a hidden list when x exists */
+      if (e.r){ var src = document.createElement('span'); src.className = 'gl-r'; src.textContent = '出處：' + e.r; b.appendChild(src); }
+      if (hasFull(e)){
+        var more = document.createElement('button'); more.type = 'button'; more.className = 'gl-more';
+        more.textContent = '展開完整'; more.setAttribute('aria-expanded', 'false'); b.appendChild(more);
+        var ul = fullList(e); ul.hidden = true; b.appendChild(ul);
+      }
       r.appendChild(a); r.appendChild(b); box.appendChild(r);
     }
     head('本頁出現的編號（點列可跳至定義處 · Esc 關閉）');
@@ -267,6 +312,8 @@
   });
   if (HAS_READER){
     gloss.addEventListener('click', function(e){ if (e.target === gloss) gloss.classList.remove('open'); });
+    /* SH-24: the glossary is reachable by pointer too ([data-gloss] buttons, opt-in by markup), not only by the G key */
+    document.querySelectorAll('[data-gloss]').forEach(function(b){ b.addEventListener('click', function(){ buildGloss(); gloss.classList.add('open'); }); });
     pill.addEventListener('click', goBack);
   }
 
@@ -422,7 +469,7 @@
     if (!railEl) return;
     if (EQ === null) EQ = eqInit() || false;
     if (EQ){
-      if (getComputedStyle(railEl).display === 'none') return;   /* below 1500 px the rail is not shown */
+      if (getComputedStyle(railEl).display === 'none') return;   /* below the look's rail breakpoint the rail is not shown */
       var s0 = null;
       if (best){ var t0 = document.getElementById(best.getAttribute('href').slice(1)); if (t0) s0 = t0.closest('section.ch') || t0; }
       railEq(s0 || document.querySelector('section.ch'));
@@ -449,7 +496,7 @@
       var b = document.createElement('span'); b.textContent = e.d;
       r.appendChild(a); r.appendChild(b); railBody.appendChild(r); n++;
     });
-    if (!n){ var none = document.createElement('div'); none.className = 'rs'; none.style.fontWeight = '400'; none.style.color = 'var(--muted)'; none.textContent = '本節沒有代號'; railBody.appendChild(none); }
+    if (!n){ var none = document.createElement('div'); none.className = 'rs rs-none'; none.textContent = '本節沒有代號'; railBody.appendChild(none); }
     var figs = sec.querySelectorAll('figure.tb');
     if (figs.length){
       var fh = document.createElement('h3'); fh.textContent = '本節圖表'; railBody.appendChild(fh);
@@ -470,11 +517,21 @@
   }
   var scrollJobs = [];
   window.addEventListener('scroll', perFrame(function(){ scrollJobs.forEach(function(f){ f(); }); }), {passive:true});
+  /* SH-24 reading progress (opt-in: the page carries [data-progress] with [data-progress-fill] and
+     [data-progress-text]): 0 % while main's top is at the viewport top, 100 % once its last line reaches the viewport
+     bottom; a page that fits one screen reads 100 %. Measured in cur() before any write, so a scroll frame still
+     forces at most one layout (SH-12). Sections above the current one get data-state="read" (styled by SH-22 only). */
+  var mainEl = document.querySelector('main'), pBox = document.querySelector('[data-progress]'),
+      pFill = document.querySelector('[data-progress-fill]'), pText = document.querySelector('[data-progress-text]');
+  if (mainEl && pBox && pFill && pText) pBox.hidden = false; else pBox = null;
   function cur(){
-    var y = window.scrollY + 120, best = null;
-    links.forEach(function(a){ var el = document.getElementById(a.getAttribute('href').slice(1)); if (el && el.getBoundingClientRect().top + window.scrollY <= y) best = a; });
+    var y = window.scrollY + 120, best = null, bi = -1, pct = 0;
+    links.forEach(function(a, i){ var el = document.getElementById(a.getAttribute('href').slice(1)); if (el && el.getBoundingClientRect().top + window.scrollY <= y){ best = a; bi = i; } });
+    if (pBox){ var r = mainEl.getBoundingClientRect(), span = r.height - window.innerHeight;
+      pct = span <= 0 ? 100 : Math.round(Math.min(1, Math.max(0, -r.top / span)) * 100); }
     rail(best);   /* before the class writes below: the equation rail measures, and must not force a layout */
-    links.forEach(function(a){ a.classList.toggle('cur', a === best); });
+    links.forEach(function(a, i){ a.classList.toggle('cur', a === best); if (i < bi) a.dataset.state = 'read'; else delete a.dataset.state; });
+    if (pBox){ pFill.style.transform = 'scaleX(' + pct / 100 + ')'; pText.textContent = '已讀 ' + pct + '%'; }
   }
   scrollJobs.push(cur);
 
@@ -527,9 +584,25 @@
      that does not parse or is out of bounds is ignored, so the page renders with storage absent or throwing. */
   var LKEY = 'research-site-layout-v1';
   var SPEC = {nav:{min:180, max:480}, rail:{min:200, max:560}}, MAIN_MIN = 480, STEP = 16;
-  var mqNav = window.matchMedia('(min-width:921px)'), mqRail = window.matchMedia('(min-width:1500px)');
+  var mqNav = window.matchMedia('(min-width:921px)');
   var root = document.documentElement;
   var vw = root.clientWidth;   /* read on init and resize only (SH-12): never between a style write and the next frame */
+  /* SH-22: the rail's breakpoint belongs to the look (site.css rail switch), so it is read from --rail-display, never
+     written here as a number; read with vw, on init and resize only */
+  function readRailOn(){ return getComputedStyle(root).getPropertyValue('--rail-display').trim() === 'block'; }
+  var railOn = readRailOn();
+  /* SH-25 lean rail (opt-in: <html data-rail="lean">), run once after decorate() and decorateLinks(): a page with no
+     decorated token and no figure or numbered equation gets .rail-none (the rail stays closed); one with neither a
+     token nor a previewable link (a[data-pv]) also gets .no-tokens (the hint bar, which explains both, goes). Both are
+     CSS switches, so railOn is read again here, before initLayout() uses it. */
+  function leanRail(){
+    if (root.getAttribute('data-rail') !== 'lean') return;
+    var m = document.querySelector('main'); if (!m) return;
+    if (m.querySelector('span[data-key]')) return;
+    if (!m.querySelector('a[data-pv]')) root.classList.add('no-tokens');
+    if (!m.querySelector('figure.tb, .eqrow')) root.classList.add('rail-none');
+    railOn = readRailOn();
+  }
   var L = {nav:null, rail:null, navOff:false, railOff:false};
   var HDL = {}, TGL = {};
   function numOk(v, side){ return typeof v === 'number' && isFinite(v) && v >= SPEC[side].min && v <= SPEC[side].max; }
@@ -546,7 +619,7 @@
   function saveLayout(){
     try { window.localStorage.setItem(LKEY, JSON.stringify(L)); } catch (e) { fail('layout-save', e); }
   }
-  function shownSide(side){ return side === 'nav' ? mqNav.matches : mqRail.matches; }
+  function shownSide(side){ return side === 'nav' ? mqNav.matches : railOn; }
   function defW(side){ return side === 'nav' ? 310 : Math.min(300, Math.max(220, window.innerWidth * 0.16)); }
   function widthOf(side){
     if (!shownSide(side) || L[side + 'Off']) return 0;
@@ -629,7 +702,7 @@
     });
     loadLayout();
     applyLayout();
-    window.addEventListener('resize', perFrame(function(){ vw = root.clientWidth; applyLayout(); }));
+    window.addEventListener('resize', perFrame(function(){ vw = root.clientWidth; railOn = readRailOn(); applyLayout(); }));
   }
 
   /* ---- self-test print, nav filter, narrow-window nav drawer (accepted 2026-10-18, course-notes site)
@@ -738,6 +811,7 @@
   try { navFilter(); } catch (e) { fail('nav-filter', e); }
   try { navDrawer(); } catch (e) { fail('nav-drawer', e); }
   try { decorateLinks(); } catch (e) { fail('link-previews', e); }
+  try { leanRail(); } catch (e) { fail('lean-rail', e); }
   try { evidenceFilter(); } catch (e) { fail('evidence-filter', e); }
   try { restoreHash(); } catch (e) { fail('restore-hash', e); }
   try { initLayout(); } catch (e) { fail('layout', e); }

@@ -90,7 +90,8 @@ Figure pages
 - **R6-6 One structure family per page, each with its own paper figure.**
 - **R6-7 Crops include the paper's label** (the "Figure x." caption line; `crop.py --caption "Figure n" --above … --below …`).
 - **R6-8 Legibility beats the frame:** a figure may be enlarged over the frame so its text is readable; text boxes
-  stay inside. A picture in the footer band is INFO, never a defect.
+  stay inside. A picture in the footer band is INFO, never a defect. Applies to the ten-papers page too (§6 side
+  column).
 
 Text versus visuals
 - **R6-9 Parallel items become a native table.**
@@ -191,6 +192,13 @@ and schema ≤ @5 keep 3–6 figures); table = `onepage.table` in English with `
 English) under the title. Density step: every cell is cut to its numbers and first clause; the dropped clauses
 and the verdict move to the speaker notes, which hold the page script (`onepage.script`) followed by each tile's
 `notes`. Gate L12 WARNs when a cell is still over the limit; 120 characters per cell is the outer bound.
+
+**Side column (owner ruling 2026-12-15).** With more than three tiles, the first three main tiles keep the top strip and
+the rest (side-evidence tiles last) stack in a right column (`SIDE_X` = 6.9 in to the right margin) beside a table
+narrowed to 6.5 in. The column runs from the table top down to the slide edge and may cover the footer band (R6-8
+extended to this page: the outer frame is the slide edge, so L10's FAIL past the slide edge is the limit); captions sit
+above each side picture, so no text enters the band. Three tiles or fewer keep the full-width layout. Selftest:
+`side-column-off`, `side-column-on`.
 
 ## 7. Venue profiles and the relation layer (owner ruling 2026-11-18)
 

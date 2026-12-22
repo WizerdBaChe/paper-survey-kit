@@ -107,9 +107,26 @@ def byline(story: dict) -> str:
     au = (story.get("source") or {}).get("authors") or []
     if not au:
         return ""
-    a = au[0].strip()
-    surname = a.split(",")[0].strip() if "," in a else (a.split()[-1] if a.split() else a)   # 'Lin, A.' / 'Ada Lin' -> 'Lin'
-    return surname + (" et al." if len(au) > 1 else "")
+    return surname_of(au[0]) + (" et al." if len(au) > 1 else "")
+
+
+# Surname particles kept with the family name: 'Ada Van Dyke' printed as 'Dyke' on a 2026-12-15 survey.
+SURNAME_PARTICLES = {"van", "von", "de", "der", "den", "del", "della", "di", "da", "du", "dos", "das", "le", "la", "ter", "ten",
+                     "op", "'t", "bin", "ibn", "al", "el", "st.", "mac"}
+
+
+def surname_of(name: str) -> str:
+    """'Lin, A.' / 'Ada Lin' -> 'Lin'; 'Ada Van Dyke' -> 'Van Dyke'; 'Ludwig van der Waals' -> 'van der Waals'."""
+    a = name.strip()
+    if "," in a:
+        return a.split(",")[0].strip()
+    w = a.split()
+    if not w:
+        return a
+    i = len(w) - 1
+    while i > 1 and w[i - 1].lower() in SURNAME_PARTICLES:   # keep at least one given name in front
+        i -= 1
+    return " ".join(w[i:])
 
 
 def library_dois(run_dir: Path) -> dict[str, str]:

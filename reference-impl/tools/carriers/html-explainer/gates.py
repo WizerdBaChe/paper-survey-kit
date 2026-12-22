@@ -28,7 +28,107 @@ from pathlib import Path
 FILL_GATE = Path(__file__).resolve().parents[2] / "page-fill-gate" / "fill_gate.py"
 
 _LOAD_ATTRS = ("src", "srcset", "data", "poster")
-_CSS_LOAD = re.compile(r"@import|url\(\s*['\"]?(?!data:|#)", re.I)
+# CSS is read the way a browser tokenizes it (CSS Syntax 3 §4), not by regex over the raw text: comments are
+# skipped, strings are read whole, identifiers and url tokens have their escapes decoded. The regex it replaces,
+# url\(\s*['"]?(?!data:|#), let its optional quote match empty, so the lookahead ran AT the quote and every quoted
+# url("data:...") read as a load: research-site-shell's quoted SVG ground texture (2026-12-02) failed the build
+# on that, not on the url(%23f) inside it (review 2026-12-12). Other shapes the regex got wrong come from a
+# Gemini 4 Neon counterexample search (2026-12-12): image-set() bare strings, \75 rl( and @\69 mport spellings,
+# url("#id"), a commented-out @import, a comment that swallowed a later url().
+# Known misses: a URL built at run time (var(), attr(), script); CSS this scan never sees (external sheets are
+# refused separately as <link>); an @import inside a data:text/css sheet (the data: URI itself reads as local);
+# CSS after a `</ style>` (html.parser ends the element there, a browser does not). Rung 0 + rung 2
+# (tests/test_html_explainer.py CssLoadScanTest).
+_URL_FUNCS = ("url", "src")                         # the argument is one URL
+_SET_FUNCS = ("image-set", "-webkit-image-set")     # a bare string argument is a URL too
+_NEWLINE = "\n\r\f"                                 # CSS Syntax §3.3: each ends a string
+_ESC = re.compile(r"\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?|([^\n\r\f]))")
+# An unquoted url token: up to the first unescaped ')'. Unrolled ([^)\\]* runs, then one escape at a time) so a long
+# run holds no per-character backtrack state: the (?:[^)\\]|\\[\s\S])* form it replaces peaked at 729 MB on a
+# 5 MB inline data URI (delta review 2026-12-12).
+_URL_TOKEN = re.compile(r"[^)\\]*(?:\\[\s\S][^)\\]*)*")
+
+
+def _unescape(m):
+    if m.group(1) is None:
+        return m.group(2)
+    cp = int(m.group(1), 16)
+    return chr(cp) if 0 < cp <= 0x10FFFF and not 0xD800 <= cp <= 0xDFFF else "\ufffd"
+
+
+def _local_ref(value):
+    """A URL that fetches nothing outside the file: a data: URI, a #fragment, or empty (url() and url("") are
+    invalid, not a request for the page itself)."""
+    v = value.strip().lower()
+    return not v or v.startswith("data:") or v.startswith("#")
+
+
+def _css_loads(text):
+    """True when CSS text loads something from outside the file: a url()/src() argument, an image-set() string or
+    an @import target that is neither a data: URI nor a #fragment. An @namespace URL names a namespace and is
+    never fetched."""
+    n, i = len(text), 0
+    stack, at = [], None                            # open functions, innermost last; the at-rule whose prelude we are in
+    name_ch = re.compile(r"[A-Za-z0-9_\-\u0080-\U0010ffff]|\\[^\n\r\f]")
+    while i < n:
+        c = text[i]
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+        elif c in "\"'":
+            j, out = i + 1, []
+            while j < n and text[j] != c and text[j] not in _NEWLINE:
+                if text[j] == "\\" and j + 1 < n:
+                    if text[j + 1] in _NEWLINE:     # an escaped newline continues the string
+                        j += 3 if text.startswith("\r\n", j + 1) else 2
+                        continue
+                    m = _ESC.match(text, j)
+                    out.append(_unescape(m))
+                    j = m.end()
+                    continue
+                out.append(text[j])
+                j += 1
+            top = stack[-1] if stack else None
+            names_url = top in _URL_FUNCS or top in _SET_FUNCS or (at == "import" and not stack)
+            if names_url and at != "namespace" and not _local_ref("".join(out)):
+                return True
+            i = j + 1
+        elif c == "@" or name_ch.match(text, i):
+            j = i + 1 if c == "@" else i
+            out = []
+            while j < n and name_ch.match(text, j):
+                if text[j] == "\\":
+                    m = _ESC.match(text, j)
+                    out.append(_unescape(m))
+                    j = m.end()
+                else:
+                    out.append(text[j])
+                    j += 1
+            name = "".join(out).lower()
+            if c == "@":
+                at = at or name
+            elif j < n and text[j] == "(":
+                k = j + 1
+                while k < n and text[k] in " \t\r\n\f":
+                    k += 1
+                if name == "url" and (k >= n or text[k] not in "\"'"):
+                    end = _URL_TOKEN.match(text, k).end()   # escapes such as \) do not close the token
+                    if at != "namespace" and not _local_ref(_ESC.sub(_unescape, text[k:end])):
+                        return True
+                    i = end + 1
+                    continue
+                stack.append(name)
+                j += 1
+            i = max(j, i + 1)
+        else:
+            if c == "(":
+                stack.append("")
+            elif c == ")" and stack:
+                stack.pop()
+            elif c in ";{}":
+                at = None
+            i += 1
+    return False
 _REGISTRY = re.compile(r"window\.SITE_REFS = (\{.*?\});\nwindow\.SITE_SYMS = (\{.*?\});</script>", re.S)
 CONTRACT_IDS = ("side", "rail", "railhead", "railbody", "hint", "gloss", "glosslist", "refcard", "pins", "backpill",
                 "previews", "rail-data")
@@ -278,7 +378,7 @@ class _Scan(HTMLParser):
             self.keys.append(("ref" if "ref" in cls else "sym", a["data-key"]))
         if tag == "style":
             self._style = True
-        if "style" in a and a["style"] and _CSS_LOAD.search(a["style"]):
+        if "style" in a and a["style"] and _css_loads(a["style"]):
             self.loads.append(f"<{tag} style=url(...)>")
         for k in _LOAD_ATTRS:
             v = a.get(k)
@@ -300,7 +400,7 @@ class _Scan(HTMLParser):
     def handle_data(self, data):
         if self._h2 and self._sec is not None:
             self._sec["h2"] += data
-        if self._style and _CSS_LOAD.search(data):
+        if self._style and _css_loads(data):
             self.loads.append("<style> @import / url(non-data)")
 
 
@@ -310,6 +410,14 @@ def _structure(path):
     s = _Scan()
     s.feed(raw)
     s.close()
+    if s.cdata_elem:
+        # html.parser holds back the rest of the file after a raw-text element it never saw close (CPython 3.12:
+        # handle_data never fires). A <style> left open is applied by a browser to the end of the file; a <script>
+        # closed by `</script/>` or `</script x>` is closed by a browser but not by html.parser, which then hides
+        # every tag after it. Either way the page fails here.
+        problems.append(f"a <{s.cdata_elem}> element is never closed")
+        if s.cdata_elem == "style" and _css_loads(s.rawdata):
+            s.loads.append("<style> @import / url(non-data)")
 
     ha = s.html_attrs or {}
     if not (ha.get("data-page-class") or "").strip():

@@ -1,7 +1,7 @@
 # pptx-explainer — explainer/1 and explainer/2 -> read-through PPTX deck
 
-Version **3** (registry row `pptx-explainer`, `tools/carriers/registry.json`). Consumes `explainer/1` and `explainer/2`
-(`tools/carriers/schema/explainer-1.schema.json`, `explainer-2.schema.json`; v2 = v1 + the `code` block). Output suffix `.pptx`. Reading mode: read-through
+Version **7** (registry row `pptx-explainer`, `tools/carriers/registry.json`). Consumes `explainer/1` to `explainer/4`
+(`tools/carriers/schema/explainer-<n>.schema.json`; v2 = v1 + the `code` block, v3 = v2 + `walkthrough`, v4 = v3 + glossary `ref`). Output suffix `.pptx`. Reading mode: read-through
 (from the first slide to the last, or presented). Dispatcher: `python -X utf8 tools/carriers/build.py build --carrier pptx-explainer --content <c.json> --out <f.pptx>`.
 
 Consumer of this file: builders and maintainers. Slide text is Traditional Chinese (the content's language);
@@ -169,7 +169,9 @@ Run: `python -X utf8 -m unittest discover -s ~/.claude/tools/carriers/pptx-expla
 
 ## Version and change log
 
-Version: **3**
+<!-- doc-contract: changelog per=change -->
+
+Version: **7**
 
 Change log
 - v1 2026-10-09 — first build: cover, section slides with overflow continuation, takeaways box, glossary / refs /
@@ -191,6 +193,15 @@ Change log
   of side by side (figure 60 % width) and stacked (figure over full-width text) that shows the figure wider. Flow
   blocks before and after the walkthrough paginate as usual (the later group titled 「（續）」). Golden sample
   11 -> 20 slides (section `walk`: 1 + 8 step slides). Tests: one picture per step, slide count.
+- v5 2026-12-19 — consumes `explainer/4` (a glossary row may carry `ref`, a term-store CiteKey). `build.py` resolves
+  it through `common/termref.py` before render, so this carrier reads a `gloss` that holds the store's definition; no
+  render code changed. Test `html-explainer/tests/test_termref.py::test_pptx_shows_the_store_definition`.
+- v6 2026-12-19 — `common/termref.py` review fixes (see html-explainer v23): a store definition holding TeX is not
+  copied, the row's own `gloss` is kept; derived stores come from the registry's L3 layer. No render code changed.
+- v7 2026-12-22 — `common/termref.py`: a missing term-store reader no longer fails a deck whose glossary has no
+  `ref` (see html-explainer v25). No render code changed.
+- 2026-10-09 fix(carriers): close the review findings on stamp, validation and build（改到的段落：Rules of `rules/office-deck-deliverables.md`） — 機械補記（fallback-record 2026-12-20；commit 77fe6f7；來源：該 commit 的訊息與差異）
+- 2026-10-09 fix(carriers): compare vendored copies line-ending-normalised（改到的段落：Provenance） — 機械補記（fallback-record 2026-12-20；commit d5c4c28；來源：該 commit 的訊息與差異）
 
 ## Maintenance
 

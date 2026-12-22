@@ -13,6 +13,10 @@ python -X utf8 ~/.claude\tools\carriers\build.py check <名稱>.html --content <
 
 `build` 依序做：內容檢查 → 轉成載體 → 跑該載體的關卡 → 全過才蓋印記。這些都在一個暫存檔上做，全過才換上 `--out` 的正式檔名；任何一關失敗，原本的成品原封不動，也不會留下沒印記的檔。`check` 一定要帶 `--content`，不帶就看不出「內容已改、成品沒重建」。
 
+說明網頁的外觀（2026-12-12 起，你裁的 R-look）：`build` 可加 `--look article`（文章版面）與 `--ground xuan|grid|none`（宣紙／稿紙／無底紋；只給 `--ground` 就是文章版面）。都不加時：同一個 `--out` 重建，若它帶著這個載體寫的、讀得到的印記，就沿用印記裡的外觀；新頁面，以及印記讀不到、不是這個載體寫的、或外觀值不認得的舊檔，用 `html-explainer/look.json` 的預設（2026-12-12 晚間起是文章版面＋宣紙，你裁的），`build` 那一行會說外觀從哪來。要改回原本的外觀，把 `look.json` 的 `"look"` 改成 `"plain"`。細節：`html-explainer/CARRIER.md`「Looks」。
+
+`build.py selftest` 的結尾若有 `CARRIED` 行，是還沒修的已知缺陷，各自附提案單路徑；它每次都實際重現一次，修好後會改成提醒你把提案單收掉、拿掉那個探測（`build.py` 的 `_carried_probes`）。
+
 相依套件：`jsonschema`、`python-pptx`、`Pillow`；網頁載體的寬度關卡另需 `playwright` 與 Chromium（`tools/page-fill-gate` 用）。
 
 內容檔的寫法限制（`build.py validate` 會檢查）：
@@ -27,6 +31,8 @@ python -X utf8 ~/.claude\tools\carriers\build.py check <名稱>.html --content <
 | `schema/explainer-1.schema.json` | 內容格式 `explainer/1`：章節、段落、條列、步驟、表格、圖、提示框、數字卡、引言、詞彙、出處。只說「講什麼」，不含版面 |
 | `schema/explainer-2.schema.json` | 內容格式 `explainer/2` = `explainer/1` 加一種區塊 `code`（照抄的指令或程式碼，等寬、逐字不改、不套行內標記；網頁版附複製鈕）。兩版都能建；新內容檔用 v2，舊的 v1 檔照舊 |
 | `schema/explainer-3.schema.json` | 內容格式 `explainer/3` = `explainer/2` 加一種區塊 `walkthrough`（逐步說明：一張 SVG 圖＋每一步改圖上狀態的資料，可以分岔、移動、調程度）。資料格式是素材庫播放器的 `walkthrough/1`／`walkthrough/2`，由播放器自己的邏輯檢查。網頁版是可播放的元件加上每一步的定格（沒有腳本或列印時顯示）；簡報版每一步一頁。標準範例現在是 v3 |
+| `schema/explainer-4.schema.json` | 內容格式 `explainer/4` = `explainer/3` 加一個詞彙欄位 `ref`（引用鍵，例如 `site:ntu#broken-gap`）。帶 `ref` 的詞，建置時從該詞庫抄定義（滑過卡用一眼層、詞彙表用完整定義，有補充說明就能釘選展開），`gloss` 可省；自己寫的說法跟詞庫不同時給 WARN，不擋建置。查不到的鍵、或詞庫讀不到，建置失敗。舊檔不回補（你裁的 U4） |
+| `common/termref.py` | 解析 `ref`：透過 `tools/lexical-authorities/lexq.py` 讀詞庫；也替沒帶 `ref` 的詞查各詞庫，同詞不同定義時給 WARN |
 | `common/walkthrough.py`、`common/vendor/step-player/` | 逐步說明的共用處理：用 node 跑播放器邏輯做檢查，用無頭瀏覽器跑真正的播放器拍下每一步的定格。播放器檔案由素材庫 `consumers.py` 取用（`common/asset-choices.json`，同步模式），不是手抄 |
 | `common/` | 所有載體共用、且只有這些共用：內容檢查 (`content.py`)、行內標記解析 (`inline.py`：`**粗體**`、`[[g:詞彙]]`、`[[r:出處]]`、`[[s:章節]]`)、印記 (`stamp.py`) |
 | `registry.json` | 載體登錄表：編號、版本、狀態、吃哪種內容格式、產出副檔名、適合的讀法、關卡、上游來源、何時要複查 |

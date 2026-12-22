@@ -129,6 +129,8 @@ DENSITY_MAX = 650
 K_TIMES = 0.46
 FOOTER_TOP = 6.94              # in — the template's footer band (logo strip); L10 warns for a non-picture shape reaching into it
 Y_FIG = FOOTER_TOP - 0.04      # figure pages: no Source strip since round 6 (R6-12), the figure takes the height down to the band
+SIDE_X = 6.9                   # ten-paper page: left edge of the side column beside the table (more than three tiles, 2026-12-15)
+SIDE_EDGE_GAP = 0.03           # the side column stops this far above the slide edge (outer frame = slide edge, user 2026-12-15)
 FIG_MIN_H = 2.8                # in — a figure page keeps 1.5 line spacing (R6-2) only while its figure box stays this tall
 PT_TITLE, PT_HEAD, PT_BODY, PT_NODE, PT_NOTE, PT_REF = 32, 20, 18, 16, 14, 12   # R6-1: one size per level, never per length
 LEVELS = (PT_TITLE, PT_HEAD, PT_BODY, PT_NODE, PT_NOTE, PT_REF)
@@ -971,6 +973,25 @@ SIM_TAG_RE = re.compile(r"\[(?:sim|模擬|E3)\]")
 CELL_LABEL = {"structure": "Structure", "features": "Features", "method": "Method", "result": "Result", "conclusion": "Conclusion"}
 
 
+# A separator is not a clause end after an abbreviation ("Fig. 3", "Secs. 2–4", "ca. 15", "et al.") or inside brackets
+# ("masks (Cr, Ni; except Ti)"): the 2026-12-15 process-control survey printed "… (Fig." and "except Ti, Mo, W …)" as cells.
+ABBREV_END_RE = re.compile(r"(?:\b(?:Figs?|Secs?|Eqs?|Refs?|Tabs?|No|ca|approx|vs|cf|al|resp|e\.g|i\.e)\.)$", re.I)
+
+
+def split_clauses(text):
+    """Clauses of one cell, split at ; | and sentence ends that are neither after an abbreviation nor inside () or []."""
+    out, start = [], 0
+    for m in CLAUSE_RE.finditer(text):
+        head = text[:m.start()]
+        if head.count("(") > head.count(")") or head.count("[") > head.count("]"):
+            continue
+        if m.group(0).strip() == "" and ABBREV_END_RE.search(head):
+            continue
+        out.append(text[start:m.start()]); start = m.end()
+    out.append(text[start:])
+    return [c.strip() for c in out if c.strip()]
+
+
 def count_numbers(text):
     return len(NUM_RE.findall(text or ""))
 
@@ -979,7 +1000,7 @@ def densify_cell(text, qualitative_first=False):
     """(slide_text, dropped_clauses). At most one number stays; with qualitative_first (Result) the clauses without a number
     lead and the first numeric clause follows."""
     text = (text or "").strip()
-    clauses = [c.strip() for c in CLAUSE_RE.split(text) if c.strip()]
+    clauses = split_clauses(text)
     if len(clauses) <= 1:
         return text, []
     # story@7 evidence tags: among numeric Result clauses a measured one is kept before a simulated or estimated one (witness
@@ -1180,30 +1201,50 @@ def build_onepage(runs, out: Path, presenter="Presenter", date="", title=None, v
         tiled = RS.schema_ver(story) >= 6   # story@6: a figure is a TILE (argument step) that may hold several panels
         # pictures: a 3-column strip on the upper half, table below (deck C-style density); a three-line key point
         # overlapped the strip on the first build (Tran), so the strip starts at 1.45 in. story@6 tiles: one row up to 4 tiles
-        cols = len(figs) if (tiled and len(figs) <= 4) else min(3, len(figs)); rows = (len(figs) + cols - 1) // cols
+        # Side column (user ruling 2026-12-15, after two reference ten-paper decks): with more
+        # than three tiles the first three keep the top strip and the rest stack in a right column beside a narrower table, as
+        # those decks do. The column may run into the footer band down to the slide edge (R6-8; "outer frame" = the slide edge,
+        # user 2026-12-15); its captions sit ABOVE each picture, so no text enters the band. Side-evidence tiles go last, so
+        # they land in the column; letters keep each tile's place in onepage.figures (the notes cite them). <= 3 tiles: unchanged.
+        order = [k for k, f in enumerate(figs) if f.get("step") != "side-evidence"] + [k for k, f in enumerate(figs) if f.get("step") == "side-evidence"]
+        top_k, side_k = (order[:3], order[3:]) if len(figs) > 3 else (order, [])
+        cols = len(top_k) if (tiled and len(top_k) <= 4) else min(3, len(top_k)); rows = (len(top_k) + cols - 1) // cols
         gx, gy, gw, gh = 0.3, 1.45, 9.4, 2.85 if rows > 1 else 2.5
         cw, ch = gw / cols, gh / rows
-        for k, f in enumerate(figs):
+
+        def place_tile(k, x, y, w, h, cap_above=False):
+            f = figs[k]
             paths = []
             for fn in RS.tile_files(f):
                 fp = run / "figures" / "deck" / Path(fn).name
                 paths.append(fp if fp.is_file() else run / fn)
             paths = [p for p in paths if p.is_file()]
             if paths:
-                gcols, grows = tile_grid(len(paths))
-                px, py = gx + (k % cols) * cw + 0.05, gy + (k // cols) * ch + 0.02
-                pw, ph_ = (cw - 0.1) / gcols, (ch - 0.22) / grows
+                # a side-column tile is narrow and tall: up to three panels stack in one column (2026-12-15 render: two panels
+                # side by side shrank each to about 1.3 in wide)
+                gcols, grows = (1, len(paths)) if cap_above and len(paths) <= 3 else tile_grid(len(paths))
+                px, py = x + 0.05, y + (0.22 if cap_above else 0.02)
+                pw, ph_ = (w - 0.1) / gcols, (h - 0.22) / grows
                 for j, fp in enumerate(paths):
                     fit_pic(s, fp, px + (j % gcols) * pw, py + (j // gcols) * ph_, pw - (0.03 if gcols > 1 else 0), ph_ - (0.03 if grows > 1 else 0))
                 first = RS.tile_files(f)[0]
-                textbox(s, gx + (k % cols) * cw, gy + (k // cols) * ch + ch - 0.22, cw, 0.22, [f"({chr(97 + k)}) " + (E.get("figures", {}).get(first) or f.get("locator", ""))], size=8)
+                textbox(s, x, y if cap_above else y + h - 0.22, w, 0.22, [f"({chr(97 + k)}) " + (E.get("figures", {}).get(first) or f.get("locator", ""))], size=8)
+
+        for i, k in enumerate(top_k):
+            place_tile(k, gx + (i % cols) * cw, gy + (i // cols) * ch, cw, ch)
+        ty = gy + gh + 0.1
+        if side_k:
+            sh_ = (prs.slide_height / 914400 - SIDE_EDGE_GAP - ty) / len(side_k)
+            for i, k in enumerate(side_k):
+                place_tile(k, SIDE_X, ty + i * sh_, gx + gw - SIDE_X, sh_, cap_above=True)
         t = E.get("table") or op["table"]
         fields = RS.onepage_fields(op)
         cells, extra = densify_table(t, fields, notes_table=op.get("table"))   # G4: every ten-paper page goes through the density step
         prof = RS.profile_of(story)[0]   # story@7: row labels follow the presentation profile (device = the lab's five, B1)
         plab = dict((k, l) for l, k in RS.table_rows(op, prof or "device", "en"))
         rows_t = [[plab.get(key, CELL_LABEL[key]), cells[key]] for key in CELL_LABEL if key in cells]
-        add_table(s, 0.3, gy + gh + 0.1, 9.4, rows_t, col_w=[1.2, 8.2], font=9)
+        tw = (SIDE_X - 0.1 - gx) if side_k else gw   # beside a side column the table narrows to ~6.5 in (the reference decks: 6.5-6.8 in)
+        add_table(s, gx, ty, tw, rows_t, col_w=[1.2, tw - 1.2], font=9)
         if venue == "lab-meeting":
             # R2: the slogan and the logic chain's turns leave the slide, never the deck — the presenter speaks them when asked
             extra = extra + [f"Keypoint（lab meeting 版不上投影片，被問到再講）：{lg.get('keypoint', '')}"]
@@ -1805,6 +1846,9 @@ def selftest():
     sparse = "Authors: the lowest loss of 3 dB/m to date, no CMP"
     s2_, dr2_ = densify_cell(sparse, qualitative_first=False)
     check("density-sparse-kept", "G4", "a one-number cell is left untouched", repr(s2_), s2_ == sparse and dr2_ == [])
+    ab_ = split_clauses("Spikes 50 µm high (Fig. 1). Undercut ca. 15 µm; masks (Cr, Ni; except Ti) eroded. Next part")
+    check("clause-abbrev-brackets", "G4", "no clause end after 'Fig.' / 'ca.' or inside brackets; real ends still split", ab_,
+          ab_ == ["Spikes 50 µm high (Fig. 1).", "Undercut ca. 15 µm", "masks (Cr, Ni; except Ti) eroded.", "Next part"])
     s3_, dr3_ = densify_cell("Bi2Se3 films on SiO2 with 5, 10 and 20 nm", False)
     check("density-first-clause", "G4", "formula digits are not numbers; a lone clause is never cut", repr(s3_), s3_.startswith("Bi2Se3") and dr3_ == [] and count_numbers("Bi2Se3 films on SiO2") == 0)
     cells_, extra_ = densify_table({"structure": "s", "method": "m", "result": "r", "conclusion": "Authors: lower loss | Verdict: provisional (E1); single device"}, "four")
@@ -1845,6 +1889,27 @@ def selftest():
           badge is not None and badge.text_frame.text == "Applied Physics Letters" and "Applied Physics" not in title and title.endswith("(2025)"))
     n_pic = sum(1 for sh in pg.shapes if sh.shape_type == MSO_SHAPE_TYPE.PICTURE)
     check("tile-panels", "G1", "6 panels in 3 tiles on the page", n_pic, n_pic == 6)
+    t3w = next(sh for sh in pg.shapes if getattr(sh, "has_table", False) and sh.has_table).width / 914400
+    check("side-column-off", "G1", "three tiles: no side column, full-width table (accepted layout kept)", round(t3w, 2),
+          abs(t3w - 9.4) < 0.01 and all(sh.left / 914400 < SIDE_X - 0.05 or sh.top / 914400 < 1.45 + 2.5
+                                         for sh in pg.shapes if sh.shape_type == MSO_SHAPE_TYPE.PICTURE))
+    # 2026-12-15 side column: 4 main tiles + 1 side-evidence -> 3 on top, 2 stacked beside a ~6.5 in table, reaching into the
+    # footer band (pictures only) but not past the slide edge; captions above each side picture stay above the band
+    for nm in ("d1", "d2", "e1"):
+        Image.new("RGB", (300, 200), (200, 220, 180)).save(run / "figures" / f"{nm}.png")
+    story5 = dict(story10, onepage=dict(story10["onepage"], figures=story10["onepage"]["figures"] + [
+        {"files": ["figures/d1.png", "figures/d2.png"], "caption": "w", "locator": "Fig. 4", "step": "mechanism"},
+        {"files": ["figures/e1.png"], "caption": "v", "locator": "Fig. 5", "step": "side-evidence", "necessity": "saturation"}]))
+    run5s = td / "ten5side"; shutil.copytree(run, run5s); (run5s / "story.json").write_text(json.dumps(story5, ensure_ascii=False), encoding="utf-8")
+    p5s = Presentation(str(build_onepage([run5s], td / "ten5side.pptx"))); sl5 = p5s.slides[1]; SH = p5s.slide_height / 914400
+    t5w = next(sh for sh in sl5.shapes if getattr(sh, "has_table", False) and sh.has_table)
+    side_p = [sh for sh in sl5.shapes if sh.shape_type == MSO_SHAPE_TYPE.PICTURE and sh.left / 914400 >= SIDE_X - 0.01 and sh.top >= t5w.top]
+    side_t = [sh for sh in sl5.shapes if sh.has_text_frame and sh.text_frame.text[:3] in ("(d)", "(e)")]
+    bot = max((sh.top + sh.height) / 914400 for sh in side_p) if side_p else 0
+    check("side-column-on", "G1", "five tiles: 2 pictures right of a 6.5 in table, deepest in the footer band and inside the slide; "
+          "captions (d)(e) above the band", (round(t5w.width / 914400, 2), len(side_p), round(bot, 2), [round((t.top + t.height) / 914400, 2) for t in side_t]),
+          abs(t5w.width / 914400 - 6.5) < 0.01 and len(side_p) == 3 and FOOTER_TOP < bot <= SH and len(side_t) == 2
+          and all((t.top + t.height) / 914400 <= FOOTER_TOP for t in side_t) and t5w.left / 914400 + t5w.width / 914400 < SIDE_X)
     note10 = pg.notes_slide.notes_text_frame.text
     check("notes-script-tiles", "G5", "notes = source line, purpose line, tile notes, then the moved-out sentences",
           note10.splitlines()[:4], note10.splitlines()[:4] == ["這邊是 2025 年發表的文章。", "主要是探討厚度。", "(a) 第一格的講法。", "(c) 第三格的講法。"]
@@ -1891,6 +1956,9 @@ def selftest():
               and any(sh.name == "Byline" for sh in ss.slides[1].shapes))
         byl2 = next((sh.text_frame.text for sh in dd.slides[2].shapes if sh.name == "Byline"), "")
         check("byline-no-group", "B", "a paper the graph lacks keeps its author line, no invented group", repr(byl2), byl2 == "Wu")
+        sn_ = [REL.surname_of(n) for n in ("Ada Van Dyke", "Ludwig van der Waals", "Ada Lin", "Lin, A.", "Van Morrison")]
+        check("byline-particles", "B", "surname particles stay with the family name; a leading particle is a given name",
+              sn_, sn_ == ["Van Dyke", "van der Waals", "Lin", "Lin", "Morrison"])
         strip = lambda p: [sh for sl in p.slides for sh in sl.shapes if sh.name == "Key point strip"]
         rel_titles = lambda p: [sh.text_frame.text for sl in p.slides for sh in sl.shapes if sh.name == "Page title" and sh.text_frame.text.startswith(RELATIONS_TITLE)]
         nodes = [sh.text_frame.text for sl in dd.slides for sh in sl.shapes if sh.name == "Paper node"]
@@ -2097,6 +2165,10 @@ def main(argv=None):
             if a.runs or a.run:
                 ap.error("--survey carries its own runs; drop --runs / --run")
             sv, runs, errs = SV.load(a.survey)
+            if sv.get("slide_sources"):   # INV-S4: a slide-only paper has no story.json, so no one-page slide; say so, never skip
+                ap.error("survey.json has slide_sources (papers known only from someone's slides): a one-page deck needs a "
+                         "deep-read run per paper. Build the survey page instead (story_explainer.py --survey), or deep-read "
+                         "those papers and move them to runs[]")
             if errs:
                 ap.error("survey.json: " + "; ".join(errs[:6]))
             sv_arg = (sv, a.survey.resolve().parent)

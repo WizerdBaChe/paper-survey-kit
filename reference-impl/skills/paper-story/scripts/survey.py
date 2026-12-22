@@ -8,6 +8,11 @@ where the pages go is the venue's business (lab_deck.py, gate L15).
           source → not printed, never estimated.
   INV-S2  a cell whose quantity differs from its column's quantity prints 「不同量：<q>」 / "different quantity: <q>".
   INV-S3  every number a comparison cell prints occurs in its paper's story.json (gate L16, WARN; unbacked_numbers()).
+  INV-S4  (survey@2, 2026-12-19) a paper known only from someone's slides (slide_sources) is labelled with SLIDE_MARK on
+          every page that shows it, and the page says it was not deep-read; lab_deck (one-page paper slides) refuses a
+          survey that has slide sources rather than skipping them silently.
+
+  python survey.py --selftest    two-sided checks of the survey@2 slide-source path (no PowerPoint needed)
 """
 import json
 import re
@@ -42,9 +47,91 @@ def validate(sv):
         return [k for k in ("schema", "title", "runs", "selection", "comparison") if k not in sv]
 
 
+SLIDE_MARK = "*"   # a slide-sourced paper's label carries it; the page says what it means (never deep-read)
+
+
+def slide_members(sv, base: Path):
+    """survey@2 (2026-12-19): papers known only from someone's slides.
+    Each slide_sources entry names a JSON file holding {"papers": [{pid, title, slide_fields, ...}]} (the
+    papers.json shape) and optionally which pids to take. Returns ({pid: stub story}, errors). A stub carries source
+    {title, year, venue, authors} and the slide fields verbatim, plus deep_read False — every consumer must show it as
+    slide-only; INV-S3 checks its numbers against those slide fields."""
+    out, errs = {}, []
+    for ent in sv.get("slide_sources", []) or []:
+        if not isinstance(ent, dict) or not ent.get("file"):
+            errs.append(f"slide_sources entry is not {{file: ...}}: {ent!r}")
+            continue
+        f = Path(ent["file"])
+        f = f if f.is_absolute() else (base / f)
+        if not f.is_file():
+            errs.append(f"slide source not found: {ent['file']}")
+            continue
+        try:
+            raw = json.loads(f.read_text(encoding="utf-8"))
+            plist = raw.get("papers") if isinstance(raw, dict) else None
+            if not isinstance(plist, list) or not all(isinstance(p, dict) for p in plist):
+                raise ValueError("no 'papers' list of objects")
+        except ValueError as e:   # json.JSONDecodeError is a ValueError
+            errs.append(f"slide source {f.name} unreadable: {e}")
+            continue
+        papers = {}
+        for p in plist:
+            if p.get("pid") in papers:
+                errs.append(f"slide source {f.name} lists paper {p.get('pid')!r} twice")
+            papers[p.get("pid")] = p
+        want = ent["papers"] if "papers" in ent else list(papers)   # [] means none, not all
+        for pid in want:
+            p = papers.get(pid)
+            if p is None:
+                errs.append(f"slide source {f.name} has no paper {pid!r}")
+                continue
+            if pid in out:
+                errs.append(f"slide paper {pid!r} comes from two slide sources")
+                continue
+            miss = [k for k in ("title", "slide_fields") if not p.get(k)]
+            if miss:
+                errs.append(f"slide paper {pid!r} lacks {miss}")
+                continue
+            authors = p.get("authors_first3") or ([p["first_author"]] if p.get("first_author") else [])
+            year = p.get("year") or p.get("year_crossref") or ""
+            # no slide ids/paths/DOI in the stub: INV-S3 must not find a cell's number in a file name
+            out[pid] = {"source": {"title": p["title"], "year": year, "venue": p.get("venue", ""), "authors": authors},
+                        "slide_fields": p["slide_fields"], "deep_read": False}
+    return out, errs
+
+
+def is_slide(story):
+    return isinstance(story, dict) and story.get("deep_read") is False
+
+
+def load_members(path: Path):
+    """(survey dict, [(name, story)] in grouping order, errors): runs AND slide-sourced papers (survey@2). For consumers that
+    can show a slide-only paper (the survey explainer page); lab_deck builds one-page paper slides and takes runs only (load)."""
+    path = Path(path)
+    sv, order, errs = load(path)
+    stubs, serr = slide_members(sv, path.parent)
+    run_names = {r.name for r in order} | {Path(r).name for r in sv.get("runs", [])}
+    clash = sorted(set(stubs) & run_names)
+    errs = [e for e in errs if not any(f"names run {n!r}" in e for n in stubs if n not in run_names)] + serr
+    errs += [f"slide paper {n!r} has the name of a run: a paper is deep-read or slide-only, never both" for n in clash]
+    stories = {r.name: json.loads((r / "story.json").read_text(encoding="utf-8")) for r in order if (r / "story.json").is_file()}
+    for n, st in stubs.items():
+        stories.setdefault(n, st)   # on a clash the deep-read story stays; the error above stops the build
+    members, seen = [], set()
+    for g in sv.get("selection", {}).get("grouping", {}).get("groups", []):
+        for n in g.get("runs", []):
+            if n in stubs and n in seen:
+                errs.append(f"slide paper {n!r} is in two groups")
+            if n in stories and n not in seen:
+                seen.add(n); members.append((n, stories[n]))
+    errs += [f"slide paper {n!r} is in no group" for n in stubs if n not in seen]
+    return sv, members, errs
+
+
 def load(path: Path):
     """(survey dict, ordered run paths, errors). Runs are ordered by selection.grouping (both venues order by group); a run in
-    no group, a group naming an unknown run, or a run in two groups is an error."""
+    no group, a group naming an unknown run, or a run in two groups is an error. Slide-sourced papers (survey@2) are not runs:
+    a group naming one is an error here and accepted by load_members."""
     path = Path(path)
     sv = json.loads(path.read_text(encoding="utf-8"))
     errs = validate(sv)
@@ -74,6 +161,7 @@ def group_of(sv, run_name):
 def default_columns(stories):
     """Intersection of the papers' profile comparison_columns, in the first paper's order (design §3.3)."""
     P = RS.load_profiles()
+    stories = [s for s in stories if not is_slide(s)]   # a slide-only paper has no profile; it takes the deep-read papers' columns
     sets = [(P.get(RS.profile_of(s)[0] or "generic") or P["generic"])["comparison_columns"] for s in stories]
     if not sets:
         return []
@@ -84,7 +172,8 @@ def default_columns(stories):
 def short_label(story):
     """'Lin 2025' — the one paper label of the lab deck (Relations nodes) and the survey table."""
     by = REL.byline(story).replace(" et al.", "")
-    return f"{by} {story['source'].get('year', '')}".strip() or story["source"]["title"][:20]
+    label = f"{by} {story['source'].get('year', '')}".strip() or story["source"]["title"][:20]
+    return label + SLIDE_MARK if is_slide(story) else label
 
 
 def our_source_ok(src, base: Path):
@@ -128,7 +217,8 @@ def unbacked_numbers(sv, stories_by_run):
         st = stories_by_run.get(r.get("run"))
         if st is None:
             continue
-        have = {float(n) for s in _strings(st) for n in CELL_NUM_RE.findall(s)}
+        backing = st["slide_fields"] if is_slide(st) else st   # a slide-only paper is backed by its slide's words only
+        have = {float(n) for s in _strings(backing) for n in CELL_NUM_RE.findall(s)}
         for key, cell in (r.get("values") or {}).items():
             text = " ".join(_strings(cell.get("text") if isinstance(cell, dict) and "text" in cell else cell))
             for n in dict.fromkeys(CELL_NUM_RE.findall(text)):
@@ -159,3 +249,79 @@ def table(sv, stories_by_run, base: Path, lang="en"):
         else:
             note = f"our_row not printed (INV-S1): {why}"
     return header, rows, note
+
+
+def selftest():
+    """survey@2 slide-source path, two-sided. Uses a slide-only survey (no runs), so no story.json, profile or PowerPoint."""
+    import tempfile
+    td = Path(tempfile.mkdtemp(prefix="survey-selftest-"))
+    papers = {"papers": [
+        {"pid": "Ada2020_x", "title": "Paper X", "first_author": "Ada", "authors_first3": ["A. Ada", "B. Bee"], "year_crossref": 2020,
+         "venue": "Opt. Express", "slide_fields": {"Result": "ER=22dB at 1552nm"},
+         "slides": [{"id": "D1-S6", "png": "slides/20250106meeting/slide-06.png"}], "doi": "10.1364/OE.77"},
+        {"pid": "Bee2021_y", "title": "Paper Y", "first_author": "Bee", "year_crossref": 2021, "venue": "JLT",
+         "slide_fields": {"Result": "ER=10.28dB"}}]}
+    (td / "papers.json").write_text(json.dumps(papers), encoding="utf-8")
+    base = {"schema": "paper-story/survey@2", "title": "slide survey", "runs": [],
+            "slide_sources": [{"file": "papers.json"}],
+            "selection": {"criteria": ["from someone's review"],
+                          "grouping": {"axis": "material", "groups": [{"name": "ITO", "runs": ["Bee2021_y", "Ada2020_x"]}]}},
+            "comparison": {"columns": [{"key": "source", "label": "Paper"}, {"key": "er", "label": "ER (dB)"}],
+                           "rows": [{"run": "Ada2020_x", "values": {"er": "22"}}, {"run": "Bee2021_y", "values": {"er": "99"}}]}}
+    checks = []
+
+    def case(name, sv):
+        p = td / f"{name}.json"
+        p.write_text(json.dumps(sv), encoding="utf-8")
+        return p
+
+    sv, members, errs = load_members(case("ok", base))
+    checks.append(("@2 slide-only survey loads, grouping order kept", not errs and [n for n, _ in members] == ["Bee2021_y", "Ada2020_x"]))
+    labels = [short_label(s) for _, s in members]
+    checks.append(("slide-only label carries the mark (INV-S4)", labels == ["Bee 2021" + SLIDE_MARK, "Ada 2020" + SLIDE_MARK]))
+    _, rows, _ = table(sv, dict(members), td, "en")
+    checks.append(("comparison rows built for slide papers", [r[1] for r in rows] == ["99", "22"]))
+    unb = unbacked_numbers(sv, dict(members))
+    checks.append(("INV-S3 reads slide fields: 99 unbacked, 22 backed", unb == [("Bee2021_y", "er", "99")]))
+    nogroup = json.loads(json.dumps(base)); nogroup["selection"]["grouping"]["groups"][0]["runs"] = ["Ada2020_x"]
+    checks.append(("negative: slide paper in no group is an error", any("in no group" in e for e in load_members(case("nogroup", nogroup))[2])))
+    v1 = json.loads(json.dumps(base)); v1["schema"] = "paper-story/survey@1"
+    e1 = load_members(case("v1", v1))[2]
+    checks.append(("negative: @1 refuses slide_sources / empty runs", bool(e1)))
+    missing = json.loads(json.dumps(base)); missing["slide_sources"] = [{"file": "nope.json"}]
+    checks.append(("negative: a missing slide source file is an error", any("not found" in e for e in load_members(case("missing", missing))[2])))
+    checks.append(("lab_deck path (load) still rejects a group naming a slide paper", any("names run" in e for e in load(case("ok2", base))[2])))
+    meta = json.loads(json.dumps(base)); meta["comparison"]["rows"][0]["values"]["er"] = "6 (77)"
+    sv_m, mem_m, _ = load_members(case("meta", meta))
+    checks.append(("INV-S3: a number found only in slide ids/paths/DOI is NOT backed (6, 77 flagged)",
+                   sorted(n for r, k, n in unbacked_numbers(sv_m, dict(mem_m)) if r == "Ada2020_x") == ["6", "77"]))
+    twog = json.loads(json.dumps(base))
+    twog["selection"]["grouping"]["groups"].append({"name": "again", "runs": ["Ada2020_x"]})
+    checks.append(("negative: slide paper in two groups is an error", any("two groups" in e for e in load_members(case("twog", twog))[2])))
+    rd = td / "Ada2020_x"; rd.mkdir(exist_ok=True); (rd / "story.json").write_text('{"source": {"title": "deep"}}', encoding="utf-8")
+    clash = json.loads(json.dumps(base)); clash["runs"] = [str(rd)]
+    sv_c, mem_c, e_c = load_members(case("clash", clash))
+    checks.append(("negative: a slide pid equal to a run name is an error, and the deep-read story is kept",
+                   any("name of a run" in e for e in e_c) and dict(mem_c)["Ada2020_x"]["source"]["title"] == "deep"))
+    none_ = json.loads(json.dumps(base)); none_["slide_sources"] = [{"file": "papers.json", "papers": []}]
+    checks.append(("'papers': [] takes none (both group members then unknown)",
+                   sum("no group" in e or "names run" in e for e in load_members(case("none", none_))[2]) >= 1
+                   and not slide_members(none_, td)[0]))
+    (td / "bad.json").write_text("[1, 2]", encoding="utf-8")
+    badf = json.loads(json.dumps(base)); badf["slide_sources"] = [{"file": "bad.json"}, "not-an-object"]
+    e_b = load_members(case("badf", badf))[2]
+    checks.append(("negative: malformed slide source is reported, not raised", any("unreadable" in e for e in e_b)
+                   and any("not {file" in e for e in e_b)))
+    print("survey selftest — two-sided (survey@2 slide sources)")
+    ok = True
+    for name, passed in checks:
+        ok &= bool(passed)
+        print(f"  {'PASS' if passed else 'FAIL'}  {name}")
+    print("OK" if ok else "FAILED")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+    print(__doc__)

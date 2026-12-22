@@ -5,6 +5,7 @@ Rule: ~/.claude/rules/explainer-deliverables.md (user ruling 2026-10-09). Locati
   build.py list
   build.py validate <content.json>
   build.py build --carrier <id> --content <content.json> --out <file>     (validate -> render -> gates -> stamp)
+        [--look plain|article] [--ground xuan|grid|none]                  (html-explainer only; see its CARRIER.md "Looks")
   build.py check <output> --content <content.json>                         (ok | unstamped | edited | stale)
   build.py scan <root> [--json]                                            (stamped / unstamped explainer outputs under a root)
   build.py selftest [--quick]                                              (controls + golden sample + every carrier's unit tests)
@@ -66,7 +67,49 @@ def _module(cid, name):
     return mod
 
 
-def build(cid, content_path, out_path, _gates_override=None):
+def _previous_look(cid, out_path):
+    """-> (the look label the existing --out was stamped with, or None; a note when it could not be used). An
+    output stamped by this carrier before looks existed was plain. Any unreadable stamp (broken JSON, JSON that is
+    not an object, an unreadable file) is never fatal here: the look then comes from the carrier default, and the
+    note says why (review 2026-12-12: a list-shaped stamp raised out of build)."""
+    if not out_path.exists():
+        return None, ""
+    try:
+        st, _ = _stamp.read(out_path)
+    except Exception as e:  # noqa: BLE001 — stamp.read raises AttributeError on a non-object stamp
+        return None, f"; the existing output's stamp is unreadable ({type(e).__name__}), so it was not followed"
+    if not isinstance(st, dict):
+        return None, "; the existing output carries no stamp, so it was not followed" if st is None else \
+            "; the existing output's stamp is not an object, so it was not followed"
+    if st.get("carrier") != cid:
+        return None, f"; the existing output was built by {st.get('carrier')!r}, so its look was not followed"
+    return st.get("look", "plain"), ""
+
+
+def _look(rmod, cid, out_path, look, ground):
+    """-> (render kwargs, stamp fields, report line) or raises ValueError. A carrier with looks exposes
+    resolve_look(); the output being rebuilt in place passes the look its stamp records. A carrier without looks
+    refuses --look / --ground. rmod is passed in so a test can point the module at another look.json."""
+    if not hasattr(rmod, "resolve_look"):
+        if look or ground:
+            raise ValueError(f"{cid} has no looks; --look / --ground apply to a carrier that declares them")
+        return {}, {}, None
+    previous, note = _previous_look(cid, out_path) if not (look == "plain" or ground) else (None, "")
+    lk, gr, why = rmod.resolve_look(look, ground, previous)
+    label = rmod.look_label(lk, gr)
+    return {"look": lk, "ground": gr}, {"look": label}, f"  look            : {label} (from {why}{note})"
+
+
+def _termref(data):
+    """explainer/4 glossary `ref` -> (resolved copy, errors, notes); see common/termref.py."""
+    from common import termref
+    try:
+        return termref.resolve(data)
+    except Exception as e:  # noqa: BLE001 — a reader crash is a FAIL line naming it, not a traceback
+        return data, [f"termref: {type(e).__name__}: {e}"], []
+
+
+def build(cid, content_path, out_path, _gates_override=None, look=None, ground=None):
     """-> (ok, lines). Never stamps, and never replaces out_path with, an output whose gates failed."""
     reg = registry()
     if cid not in reg:
@@ -90,11 +133,24 @@ def build(cid, content_path, out_path, _gates_override=None):
         return False, lines + [f"  {out_path.name} untouched"]
     if data["schema"] not in row["consumes"]:
         return False, lines + [f"  {cid} consumes {row['consumes']}, content is {data['schema']}"]
+    data, terr, tnotes = _termref(data)
+    if terr or tnotes:
+        lines.append(f"  termref         : {'FAIL' if terr else 'PASS'}")
+        lines += [f"    - {e}" for e in terr] + [f"    {n}" for n in tnotes]
+    if terr:
+        return False, lines + [f"  {out_path.name} untouched"]
+    try:
+        rmod = _module(cid, "render")
+        look_kw, look_stamp, look_line = _look(rmod, cid, out_path, look, ground)
+    except ValueError as e:
+        return False, lines + [f"  look            : FAIL — {e}", f"  {out_path.name} untouched"]
+    if look_line:
+        lines.append(look_line)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_name(f".{out_path.stem}.building{out_path.suffix}")
     try:
         try:
-            _module(cid, "render").render(data, content_path.parent, tmp)
+            rmod.render(data, content_path.parent, tmp, **look_kw)
         except Exception as e:  # a renderer crash is a FAIL line, not a traceback
             return False, lines + [f"  render          : FAIL — {type(e).__name__}: {e}",
                                    "    " + traceback.format_exc(limit=3).strip().replace("\n", "\n    "),
@@ -112,7 +168,7 @@ def build(cid, content_path, out_path, _gates_override=None):
             lines.append(f"  stamp           : SKIPPED (a gate failed; {out_path.name} untouched, NOT a deliverable)")
             return False, lines
         _stamp.apply(tmp, {"carrier": cid, "version": row["version"], "schema": data["schema"],
-                           "content_sha256": csha,
+                           "content_sha256": csha, **look_stamp,
                            "built_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
         verdict, detail = _stamp.check(tmp, csha)
         if verdict != "ok":
@@ -145,10 +201,35 @@ def scan(root):
 
 
 # ------------------------------------------------------------------ selftest
+# Open defects this selftest carries until they are fixed: each is PROBED every run, and the closing line names its
+# proposal while it reproduces, so whoever next changes a carrier meets it in the verify step it must run anyway
+# (user 2026-12-12: 「把他掛到會自己觸發的位置」). When a probe stops reproducing, the line says to settle the
+# proposal and drop the probe; the reminder cannot outlive the defect.
+CARRIED_STAMP_READ = ROOT.parents[1] / "outputs" / "hmi-standing-light-20261210" / "提案單_載體印記非物件讀取_20261212.md"
+
+
+def _carried_probes(tmp):
+    """-> (carried lines, fail lines). Each probe writes its own minimal page, so it runs whichever carriers are
+    active (delta review 2026-12-12: a probe inside the per-carrier loop could vanish silently)."""
+    p = tmp / "carried-nonobject-stamp.html"
+    p.write_text('<!doctype html><html><head><meta name="carrier-stamp" content="[1]"></head><body></body></html>\n',
+                 encoding="utf-8", newline="\n")
+    try:
+        verdict = _stamp.check(p)[0]
+    except AttributeError:
+        return [("OPEN DEFECT carried: build.py check crashes (AttributeError) on a page whose stamp is not an "
+                 f"object; fix it while you are here: {CARRIED_STAMP_READ.as_posix()}")], []
+    if verdict == "edited":
+        return [("the carried defect 'build.py check crashes on a non-object stamp' no longer reproduces: settle "
+                 f"{CARRIED_STAMP_READ.as_posix()} and drop this probe")], []
+    return [], [f"carried probe: check on a non-object stamp returned {verdict!r}; a broken stamp must read 'edited'"]
+
+
 def selftest(quick=False):
     content = _content()
     reg = registry()
     fails = []
+    carried = []
 
     def expect(label, got, want):
         line = f"  control {label}: got {got!r}, expected {want!r}"
@@ -232,6 +313,67 @@ def selftest(quick=False):
             svg.write_bytes(svg.read_bytes() + b"\n")
             expect(f"{cid} changed walkthrough figure -> stale",
                    _stamp.check(out, content.load(wt_dir / SAMPLE.name)[1])[0], "stale")
+            # looks (user ruling R-look 2026-12-12): the stamp records the look and a rebuild in place keeps it;
+            # a carrier without looks refuses the options instead of ignoring them
+            if hasattr(_module(cid, "render"), "resolve_look"):
+                expect(f"{cid} default build stamps the look.json look", _stamp.read(out)[0].get("look"),
+                       _module(cid, "render").look_label(*_module(cid, "render").look_default()))
+                lk = tmp / f"look-{cid}{suf}"
+                okl, _ = build(cid, SAMPLE, lk, ground="grid")
+                expect(f"{cid} --ground grid -> stamped article/grid", (okl, _stamp.read(lk)[0].get("look")),
+                       (True, "article/grid"))
+                okr, rl = build(cid, SAMPLE, lk)
+                expect(f"{cid} rebuild in place keeps the stamped look", (okr, _stamp.read(lk)[0].get("look")),
+                       (True, "article/grid"))
+                before = lk.read_bytes()
+                okb, _ = build(cid, SAMPLE, lk, look="plain", ground="grid")
+                expect(f"{cid} --look plain --ground grid refused, output untouched", (okb, lk.read_bytes() == before),
+                       (False, True))
+                # the stamp paths, with look.json pointed at article/grid so that "plain" can only come from the stamp
+                rmod = _module(cid, "render")
+                alt = tmp / "look-alt.json"
+                alt.write_text(json.dumps({"look": "article", "ground": "grid"}), encoding="utf-8")
+                rmod.LOOK_FILE = alt
+                text = out.read_text(encoding="utf-8")
+
+                def variant(name, old, new):
+                    p = tmp / f"{name}-{cid}{suf}"
+                    p.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+                    expect(f"{cid} stamp variant {name} differs from the original", p.read_text(encoding="utf-8") != text,
+                           True)
+                    return p
+                q = "&quot;"
+                own = _stamp.read(out)[0]["look"]     # whatever look.json gave the default build (delta review)
+                prelook = variant("prelook", f"{q}look{q}: {q}{own}{q}, ", "")
+                other = variant("other-carrier", f"{q}carrier{q}: {q}{cid}{q}", f"{q}carrier{q}: {q}pptx-explainer{q}")
+                listy = variant("list-stamp", _stamp.HTML_META.search(text).group(1), "[1]")
+                label = lambda p: _look(rmod, cid, p, None, None)[1].get("look")  # noqa: E731
+                expect(f"{cid} pre-look stamp -> plain, not look.json's article/grid; no output -> look.json",
+                       (label(prelook), label(tmp / "absent.html")), ("plain", "article/grid"))
+                expect(f"{cid} another carrier's stamp is not followed", label(other), "article/grid")
+                try:
+                    got = (label(listy), "unreadable" in _look(rmod, cid, listy, None, None)[2])
+                except Exception as e:  # noqa: BLE001 — the defect this guards: a crash out of build
+                    got = ("raised", type(e).__name__)
+                expect(f"{cid} a non-object stamp falls back to look.json and says so", got, ("article/grid", True))
+                alt.write_text(json.dumps({"look": "plain"}), encoding="utf-8")
+                try:
+                    named = _look(rmod, cid, tmp / "absent.html", "article", "grid")[1].get("look")
+                except ValueError as e:
+                    named = f"refused: {e}"
+                try:
+                    _look(rmod, cid, tmp / "absent.html", None, None)
+                    unnamed = "built"
+                except ValueError:
+                    unnamed = "refused"
+                expect(f"{cid} malformed look.json: a build naming its look still builds, one naming none is refused",
+                       (named, unnamed), ("article/grid", "refused"))
+            else:
+                okn, _ = build(cid, SAMPLE, tmp / f"nolook-{cid}{suf}", look="article")
+                expect(f"{cid} has no looks -> --look refused", okn, False)
+        c_lines, c_fails = _carried_probes(tmp)
+        carried += c_lines
+        fails += c_fails
         if not quick:
             for cid in sorted(folders & set(reg)):
                 tdir = ROOT / cid / "tests"
@@ -246,7 +388,10 @@ def selftest(quick=False):
         shutil.rmtree(tmp, ignore_errors=True)
     for f in fails:
         print(f"FAIL - {f}")
-    print("selftest: " + ("ALL PASS" if not fails else f"{len(fails)} FAIL") + (" (quick: unit tests skipped)" if quick else ""))
+    for c in carried:
+        print(f"CARRIED - {c}")
+    print("selftest: " + ("ALL PASS" if not fails else f"{len(fails)} FAIL") + (" (quick: unit tests skipped)" if quick else "")
+          + (f"; {len(carried)} carried open item(s), CARRIED lines above" if carried else ""))
     return not fails
 
 
@@ -311,6 +456,10 @@ def main(argv=None):
     sub.add_parser("list")
     v = sub.add_parser("validate"); v.add_argument("content")
     b = sub.add_parser("build"); b.add_argument("--carrier", required=True); b.add_argument("--content", required=True); b.add_argument("--out", required=True)
+    b.add_argument("--look", choices=("plain", "article"),
+                   help="html-explainer: the page look; default: the look the existing --out was built with, else html-explainer/look.json")
+    b.add_argument("--ground", choices=("xuan", "grid", "none"),
+                   help="html-explainer article look: the paper ground (宣紙 xuan, 稿紙 grid, none); implies --look article")
     c = sub.add_parser("check"); c.add_argument("output"); c.add_argument("--content")
     s = sub.add_parser("scan"); s.add_argument("root"); s.add_argument("--json", action="store_true")
     t = sub.add_parser("selftest"); t.add_argument("--quick", action="store_true", help="skip the carriers' unit tests")
@@ -324,10 +473,13 @@ def main(argv=None):
             content = _content()
             data, _ = content.load(a.content)
             errs = content.validate(data, Path(a.content).resolve().parent)
-            print("\n".join(errs) if errs else "content: PASS")
+            notes = []
+            if not errs:
+                _, errs, notes = _termref(data)
+            print("\n".join(errs + notes + ([] if errs else ["content: PASS"])))
             return 1 if errs else 0
         if a.cmd == "build":
-            ok, lines = build(a.carrier, a.content, a.out)
+            ok, lines = build(a.carrier, a.content, a.out, look=a.look, ground=a.ground)
             print(f"build {a.carrier} -> {a.out}")
             print("\n".join(lines))
             print("build: " + ("PASS" if ok else "FAIL"))

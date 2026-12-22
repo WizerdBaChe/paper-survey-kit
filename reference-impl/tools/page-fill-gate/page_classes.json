@@ -101,7 +101,16 @@
     "min_void_px": 120,
     "severity": "WARN",
     "applies_to": "every non-canvas class without slide scopes; the void is the page's own min(left void, right void), so a page that already spends its width never reads this",
-    "added": "2026-11-17, proposal 提案單_填寬閘門側欄擠壓_20261117 approved by the user — lab-machine-guide machine pages PASSed at fill 77% with 194/194 px voids while their right TOC wrapped every entry; controls = fixtures known-bad-side-squeeze.html / known-good-side-wide.html, asserted on wrapped-label count and void"
+    "added": "2026-11-17, proposal 提案單_填寬閘門側欄擠壓_20261117 approved by the user — lab-machine-guide machine pages PASSed at fill 77% with 194/194 px voids while their right TOC wrapped every entry; controls = fixtures known-bad-side-squeeze.html / known-good-side-wide.html, asserted on wrapped-label count and void",
+    "revised": "2026-12-16, proposal 提案單_填寬閘門混合字級行數_20261216 (user: 「把提案單的部分做掉 工具先修」) — lines are glyph boxes whose vertical ranges overlap, not distinct tops: a 12 px count after a 17 px label read as two lines (a site's home page chips); third control known-good-side-mixed-size.html, before 6 wrapped / after 0 at 354 px voids, known-bad-side-squeeze.html 5 wrapped both before and after"
+  },
+  "defect_squeezed_text_block": {
+    "definition": "an element whose own text (direct text nodes) has at least min_chars non-space characters but is laid out less than max_em of its own font size wide: a paragraph crushed into a column a few characters wide, usually a grid or flex text cell with no lower bound beside a long sibling",
+    "min_chars": 20,
+    "max_em": 4,
+    "severity": "WARN",
+    "applies_to": "every class and viewport, whole document; hidden, [data-fill-ignore] and vertical-writing elements are skipped",
+    "added": "2026-12-16, a site proposal, option B (ruled by the model under the user's delegation of technical forks) — a list page's head left its lede one character wide (~1,700 px tall) at 1440 px while verify PASSed; controls = fixtures known-bad-text-squeeze.html / known-good-text-squeeze.html, asserted on squeezed count and narrowest em"
   },
   "classes": {
     "document-short": {

@@ -1171,10 +1171,15 @@ if pytest is not None:
             pytest.skip(f"instrument unavailable: {exc}")
         reg = fill_gate.load_registry()
         got = {r["control"]: r for r in rows if r["control"] in fill_gate.SQUEEZE_CONTROLS.values()}
-        assert set(got) == {"squeeze-bad", "squeeze-good"}
+        assert set(got) == {"squeeze-bad", "squeeze-good", "squeeze-mixed-good"}
         for label, r in got.items():
             assert fill_gate.squeeze_control_problems(label, r, reg) == [], label
         assert got["squeeze-bad"]["squeeze"]["wrapped"] >= 1 and got["squeeze-good"]["squeeze"]["wrapped"] == 0
+        # mixed-size chips (2026-12-16): one line each, on a page whose voids WOULD lift a wrap to WARN; before the
+        # overlap line count this fixture WARNed (calibration refused it: want PASS, got WARN), after it reads 0 wrapped
+        mixed = got["squeeze-mixed-good"]["squeeze"]
+        floor = reg["defect_squeezed_side_panel"]["min_void_px"]
+        assert mixed["wrapped"] == 0 and mixed["labels"] >= 6 and mixed["void"] >= floor, mixed
         # the fixed corner panel is an overlay, not a squeezed column
         fixed = next(r for r in rows if r["control"] == "known-good-fixed-panel")
         assert fixed["squeeze"]["panels"] == 0 and fixed["status"] == "PASS"

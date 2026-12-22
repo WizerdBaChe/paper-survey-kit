@@ -1,0 +1,28 @@
+/* article-look: token VALUES only (:root / html:root custom properties, no other selector).
+   Token names are research-site-shell's (SH-22 look layer, SH-26 ground layer). With the shell, the selector-level
+   half comes from <html data-look="article">; without the shell, copy these values into your own :root.
+   Values: the author's article template (paper, plate, ink, ink-2, muted, line, line-strong, glass = accent,
+   gold/pass = ink-2 on a tinted ground, fail = amber warning, ask = blue question).
+   Faces: every text face is the free sans (Noto Sans TC, OFL; user ruling 2026-12-02: no serif, no kai display face).
+   --serif and --display alias --sans on purpose, so a host rule that names them still lands on the sans face. */
+:root{
+  --paper:#F3EEE2; --plate:#FAF7EF; --ink:#23211C; --ink-2:#47433A; --muted:#6B6355;
+  --line:#D5CBB6; --line-strong:#BFB39B;
+  --glass:#9B4332; --glass-bg:#EFE2D9;
+  --gold:#47433A; --gold-bg:#EAE3D3;
+  --pass:#47433A; --pass-bg:#EAE3D3;
+  --fail:#8A5A12; --fail-bg:#F4EAD6;
+  --ask:#3F5A78; --ask-bg:#E5EAF0;
+  --mono:"IBM Plex Mono","Noto Sans TC",Consolas,monospace;
+  --sans:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  --serif:var(--sans);
+  --display:var(--sans);
+  --measure:680px;
+  /* ground (SH-26): xuan paper, the default. The nav and rail show it too. */
+  --ground-display:block; --ground-image:var(--ground-xuan); --ground-opacity:.3; --ground-blend:multiply;
+  --chrome-bg:transparent;
+  /* alternative ground, manuscript-paper grid (accepted by the author 2026-12-10, lecture notes): replace the
+     --ground-image and --ground-opacity of the line above with these three.
+     --ground-image:var(--ground-grid); --ground-size:24px 24px; --ground-opacity:.55; */
+}
+html:root{--pdl-body:17px;--pdl-h2:24px;--pdl-h3:19px;}

@@ -490,11 +490,14 @@ def build_survey_content(survey_path: Path):
     table (#4) — printed for BOTH venues (the venue only decides the lab deck's pages). Pure mapping from survey.json + the
     runs' story.json; zh text first. our_row follows INV-S1 (survey.py), its source is named by file stem (audience page: no paths)."""
     import survey as SV
-    sv, order, errs = SV.load(survey_path)
+    sv, members, errs = SV.load_members(survey_path)   # runs + slide-only papers (survey@2, INV-S4)
     if errs:
         raise SystemExit("survey.json: " + "; ".join(errs[:6]))
-    stories = {r.name: json.loads((r / "story.json").read_text(encoding="utf-8")) for r in order}
+    stories = dict(members)
     labels = {k: SV.short_label(v) for k, v in stories.items()}
+    n_slide = sum(1 for v in stories.values() if SV.is_slide(v))
+    slide_note = (f"標 {SV.SLIDE_MARK} 的 {n_slide} 篇只根據別人的簡報整理，沒有讀全文也沒有深讀；格子裡的數字是簡報上的轉述，"
+                  f"引用前要回原文確認。") if n_slide else ""
     sel, sections = sv["selection"], []
     blocks = [{"type": "bullets", "items": [clean(SV.tx(c, "zh")) for c in sel["criteria"]]}]
     blocks.append(table(f"分組（依 {SV.tx(sel['grouping']['axis'], 'zh')}）", ["組", "論文", "共同限制"],
@@ -502,6 +505,9 @@ def build_survey_content(survey_path: Path):
                          for g in sel["grouping"]["groups"]]))
     sections.append({"id": "selection", "heading": "選文標準與分組", "summary": "為什麼是這幾篇、怎麼分組，每組共同的限制是什麼。", "blocks": blocks})
     header, rows, note = SV.table(sv, stories, survey_path.resolve().parent, "zh")
+    for run, key, num in SV.unbacked_numbers(sv, stories):   # INV-S3, WARN as lab_deck's L16 (slide-only papers included)
+        print(f"WARN INV-S3: {run} column {key!r} prints {num}, which its "
+              f"{'slide fields' if SV.is_slide(stories.get(run)) else 'story.json'} do not contain")
     blocks = [table("比較總表", header, rows)]
     our = (sv.get("comparison") or {}).get("our_row")
     if our and not note:
@@ -511,13 +517,19 @@ def build_survey_content(survey_path: Path):
         blocks.append({"type": "para", "text": "我方一列沒有印出：沒有可查的數字出處（不估數字）。"})
     if any("不同量" in c for r in rows for c in r):
         blocks.append({"type": "para", "text": "標「不同量」的格子量的是另一種量，不能和同欄其他數字直接比。"})
+    if slide_note:
+        blocks.append({"type": "para", "text": slide_note})
     sections.append({"id": "comparison", "heading": "比較總表", "summary": "各篇在同一組欄位上並排；量不同的格子不並排數字。", "blocks": blocks})
     blocks = [{"type": "bullets", "items": [clean(f"{labels[k]}：{st['source'].get('title', '')}（{st['source'].get('venue', '')}）") for k, st in stories.items()]}]
-    sections.append({"id": "papers", "heading": "收錄的論文", "summary": "依分組順序；每篇的一頁式說明在各自的頁面。", "blocks": blocks})
+    if slide_note:
+        blocks.append({"type": "para", "text": slide_note})
+    sections.append({"id": "papers", "heading": "收錄的論文",
+                     "summary": "依分組順序；深讀過的論文各有一頁式說明，只據簡報的論文沒有。" if n_slide else "依分組順序；每篇的一頁式說明在各自的頁面。",
+                     "blocks": blocks})
     meta = {"title": clean(SV.tx(sv.get("title"), "zh")), "subtitle": clean(f"{len(stories)} 篇論文 · " + "、".join(labels.values())),
             "date": (sv.get("date") or "1970-01-01")[:10].replace(".", "-"), "audience": "audience", "lang": "zh-TW",
             "purpose": "看完之後能說出為什麼選這幾篇、怎麼分組，以及它們在同一組欄位上怎麼比。",
-            "source_note": "由 survey 紀錄與各篇論文深讀紀錄機械轉出。"}
+            "source_note": "由 survey 紀錄與各篇論文深讀紀錄機械轉出" + ("，另含只據簡報整理的論文。" if n_slide else "。")}
     if sv.get("presenter"):
         meta["author"] = clean(f"報告者 {sv['presenter']}")
     return {"schema": "explainer/1", "meta": meta, "glossary": [], "refs": [], "sections": sections}

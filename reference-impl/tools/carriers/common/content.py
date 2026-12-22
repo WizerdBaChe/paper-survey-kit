@@ -1,4 +1,4 @@
-"""Load and validate an explainer/1 or explainer/2 content file.
+"""Load and validate an explainer/1..4 content file (explainer/4 glossary `ref` is resolved by common/termref.py).
 
 validate() runs the JSON Schema of the file's declared version (SCHEMAS: schema/explainer-1.schema.json,
 schema/explainer-2.schema.json) and then the checks a schema cannot express:
@@ -30,7 +30,8 @@ from . import inline, walkthrough
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS = {"explainer/1": ROOT / "schema" / "explainer-1.schema.json",
            "explainer/2": ROOT / "schema" / "explainer-2.schema.json",
-           "explainer/3": ROOT / "schema" / "explainer-3.schema.json"}
+           "explainer/3": ROOT / "schema" / "explainer-3.schema.json",
+           "explainer/4": ROOT / "schema" / "explainer-4.schema.json"}
 FIGURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif")   # the intersection of what html and pptx carriers embed
 HREF_OK = re.compile(r"^(https?://|file:///|#|[^:]*$)", re.I)
 # fields every carrier renders as literal text (no **bold**, no markers)
@@ -40,7 +41,7 @@ PLAIN_FIELDS = {("glossary", "term"), ("glossary", "en"), ("refs", "label"), ("r
 # fields shown verbatim by every carrier: inline markup is never applied to them and never checked in them
 LITERAL_FIELDS = {("code", "text")}
 # keys whose strings are identifiers / enums / paths, never text
-NON_TEXT_KEYS = {"schema", "id", "type", "kind", "src"}
+NON_TEXT_KEYS = {"schema", "id", "type", "kind", "src", "ref"}   # ref: explainer/4 glossary CiteKey
 _ANY_MARKUP = re.compile(r"\*\*|\[\[[grs]:")
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 
