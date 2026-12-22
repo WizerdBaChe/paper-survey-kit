@@ -79,3 +79,40 @@ outputs/fill-gate-narrow-viewport-20261115/
 outputs/page-fill-gate-speed-20261130/
 outputs/academic-eval-routing-20261124/
 outputs/html-width-void-diagnosis-2026-09-04.md
+# Added at v1.3.0: the term-store reader of explainer/4, its registry and its test (without the reader common/termref.py builds
+# ordinary glossary rows and refuses a `ref` row), and three more origin record folders the carrier notes cite.
+tools/lexical-authorities/lexq.py
+tools/lexical-authorities/stores.json
+tools/carriers/html-explainer/tests/test_termref.py
+outputs/hmi-standing-light-20261210/
+outputs/hmi-standing-light-20261210/審查紀錄_說明頁素材同步_20261212.md
+outputs/hmi-standing-light-20261210/提案單_說明頁外觀殼選用_20261212.md
+outputs/term-store-sharing-20261217/
+outputs/term-store-sharing-20261217/修正案_詞庫統合協議與應用層_20261218.md
+tools/page-perf/perf_ab.py
+tools/pptx-line-start/line_start.py
+# Cited as provenance only (raw-text sweep of the path census, listed at v1.3.0): origin rules, references, reports, hooks and
+# tools of other skills. Nothing here is read by the shipped code.
+hooks/_lib/peer_zone.py
+hooks/project_registry_gist.py
+hooks/tests/test_hosts.py
+references/design-axes/
+references/writing-norms/claim-reach.md
+references/writing-norms/paragraph-plan.md
+reports/dispatch-and-shell-timeout-retro-2026-10-13.md
+rules/capability-default-on.md
+rules/deliverable-doc-refs.md
+rules/explainer-deliverables.md
+rules/node-promotion.md
+rules/office-deck-deliverables.md
+rules/shared-collection-first.md
+rules/tree-walk-reparse.md
+skills/literature-search-extract/loop/runs.py
+skills/post-brief/pb.py
+tools/css-equiv/css_equiv.py
+tools/lexical-authorities/
+tools/research-graph/
+tools/research-graph/tests/test_after_register_parity.py
+tools/ui-shot/scripts/carrier_fullpage.cjs
+# Made by the installer from verify/host.toml (AGENTS.md, install table); never shipped.
+adapt/host.toml

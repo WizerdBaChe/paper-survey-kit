@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -112,16 +113,22 @@ def main() -> int:
     shutil.copytree(REPO / "reference-impl", RI)
     PS, PD = RI / "skills" / "paper-story" / "scripts", RI / "skills" / "paper-distill" / "scripts"
 
-    # K1-K5 selftests (each selftest carries its own known-good and known-bad inputs)
-    for cid, args, want in (
+    # K1-K5 selftests (each selftest carries its own known-good and known-bad inputs). They share no state, so they run
+    # side by side (at most 4 at once); the lines are still printed in this order.
+    selftests = (
         ("K1", [str(PS / "render_story.py"), "--selftest"], "SELFTEST PASS"),
         ("K2", [str(PS / "lab_deck.py"), "--selftest"], "SELFTEST PASS"),
         ("K3", [str(RI / "tools" / "carriers" / "build.py"), "selftest"], "selftest: ALL PASS"),
         ("K4", [str(RI / "tools" / "page-fill-gate" / "tests" / "test_fill_gate.py")], "test_fill_gate: PASS"),
         ("K5a", [str(PD / "glossary.py"), "--selftest"], "selftest OK"),
-    ):
-        rc, out = run(args)
-        report(cid, rc == 0 and want in out, f"{Path(args[0]).name} {' '.join(args[1:])}: exit {rc}, '{want}' {'found' if want in out else 'absent'}", out)
+        ("K5c", [str(PS / "survey.py"), "--selftest"], "\nOK"),
+        ("K5d", [str(PS / "deck_extract.py"), "--selftest"], "\nOK"),
+    )
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        done = list(pool.map(lambda st: run(st[1]), selftests))
+    for (cid, args, want), (rc, out) in zip(selftests, done):
+        report(cid, rc == 0 and want in out,
+               f"{Path(args[0]).name} {' '.join(args[1:])}: exit {rc}, '{want.strip()}' {'found' if want in out else 'absent'}", out)
     rc, out = run(["-m", "pytest", "-q", "-p", "no:cacheprovider", *sorted(str(p.name) for p in PD.glob("test_*.py"))], cwd=PD)
     tail = [l for l in out.splitlines() if re.search(r"\d+ (passed|failed)", l)]
     report("K5b", rc == 0, f"paper-distill pytest: exit {rc}, {tail[-1].strip('= ') if tail else 'no summary'}")
@@ -167,6 +174,24 @@ def main() -> int:
             return hashlib.sha256("".join(p.get_text() for p in d).encode("utf-8")).hexdigest()[:16]
     a, b = text_sha(REPO / "examples" / "fictional-paper" / "paper.pdf"), text_sha(gen / "paper.pdf") if rc == 0 else "missing"
     report("K8", a == b, f"make_paper.py text-layer sha256: shipped {a} vs regenerated {b}")
+
+    # K9 the survey demo: the shipped content file is what the script makes from survey.json, and a comparison number
+    # that no source holds is named (INV-S3)
+    demo = work / "survey-demo"
+    fresh_run()
+    shutil.copytree(REPO / "examples" / "survey-demo", demo)
+    made = demo / "survey-explainer.explainer.json"
+    shipped = made.read_text(encoding="utf-8")
+    made.unlink()      # the comparison below must read what this run wrote, never the shipped copy
+    cmd = [str(PS / "story_explainer.py"), "--survey", str(demo / "survey.json"), "--no-build"]
+    rc0, out0 = run(cmd)
+    same = made.exists() and made.read_text(encoding="utf-8") == shipped
+    where = mutate_json(demo / "survey.json", ["comparison", "rows", 1, "values", "delay", "text"], lambda s: "77")
+    rc1, out1 = run(cmd)
+    named = lambda o: "WARN INV-S3" in o and "prints 77" in o
+    report("K9", rc0 == 0 and same and "WARN" not in out0 and rc1 == 0 and named(out1),
+           f"survey demo: exit {rc0}, content {'identical' if same else 'DIFFERS'}, INV-S3 {named(out0)} vs a number altered at {where} "
+           f"INV-S3 {named(out1)} (exit {rc1})", out0)
 
     shutil.rmtree(work)
     bad = [c for c, ok in results if not ok]
