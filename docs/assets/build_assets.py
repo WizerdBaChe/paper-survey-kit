@@ -3,14 +3,19 @@
 Usage (from the repo root):  python -X utf8 docs/assets/build_assets.py
 
 Inputs (all shipped): docs/assets/src/pipeline.html, docs/assets/src/hero.html, docs/assets/src/social.html,
-examples/library/<run>/paper-explainer.html, examples/library/<run>/source/pages/p001.png.
-Outputs: docs/assets/pipeline.zh-TW.png, hero.png, explainer-*.png, social-card.png.
-Needs playwright + chromium. The explainer links Google Fonts, so a run without network falls back to
-system fonts and the shots differ in type only.
+examples/library/<run>/paper-explainer.html, examples/library/<run>/source/pages/p001.png,
+examples/survey-demo/survey-explainer.html, and the carriers' sample content file (built here with build.py for the
+walkthrough picture, so that shot always shows what this tree builds).
+Outputs: docs/assets/pipeline.zh-TW.png, hero.png, explainer-*.png, survey-comparison.png, walkthrough.png,
+social-card.png.
+Needs playwright + chromium, and Node.js (the walkthrough data check of build.py). The shots use the fonts installed on
+the machine, so a run elsewhere may differ in type.
 """
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,6 +26,12 @@ ASSETS = REPO / "docs" / "assets"
 SRC = ASSETS / "src"
 RUN = REPO / "examples" / "library" / "Placeholder2026_wax-delay-bridges"
 EXPLAINER = RUN / "paper-explainer.html"
+SURVEY = REPO / "examples" / "survey-demo" / "survey-explainer.html"
+CARRIERS = REPO / "reference-impl" / "tools" / "carriers"
+SAMPLE = CARRIERS / "samples" / "sample.explainer.json"
+
+# The width the carriers' own fill gate measures first: both rails are open and the reading measure is at its full 680 px.
+VIEW_W, VIEW_H = 1707, 1067
 
 # (output name, how to find the place: None = first screen, "#id" = a section, "text:..." = the block whose
 # caption starts with that text, e.g. the drift table inside the audit section)
@@ -32,7 +43,7 @@ EXPLAINER_SHOTS = [
 FIND_BLOCK = """t => { const els = [...document.querySelectorAll('caption, figcaption, .cap, div, p')]
   .filter(e => e.children.length === 0 && e.textContent.trim().startsWith(t));
   if (!els.length) return false; const box = els[0].closest('table, figure, section, div') || els[0];
-  window.scrollTo(0, box.getBoundingClientRect().top + window.scrollY - 24); return true; }"""
+  window.scrollTo({top: box.getBoundingClientRect().top + window.scrollY - 24, behavior: 'instant'}); return true; }"""
 
 
 def edge_check(page, src: Path) -> None:
@@ -58,13 +69,56 @@ def shot_page(page, src: Path, out: Path, w: int, h: int) -> None:
     print(f"wrote {out.relative_to(REPO).as_posix()} ({w}x{h})")
 
 
+def dismiss_hint(page) -> None:
+    """Close the operating-hint toast the way a reader would; a look that shows none has a hidden button."""
+    close = page.locator("#hint button, #hint [aria-label], #hint .x").first
+    if close.count() and close.is_visible():
+        close.click()
+
+
+def settle(page) -> None:
+    """Walk to the bottom and back: sections and players take their height when they first come on screen, so a
+    jump made before that lands on the wrong section. Every jump is instant: the shell scrolls smoothly, and a shot
+    taken on the way shows a page that no reader sees."""
+    page.evaluate("""async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) {
+      window.scrollTo({top: y, behavior: 'instant'}); await new Promise(r => setTimeout(r, 60)); }
+      window.scrollTo({top: 0, behavior: 'instant'}); }""")
+    page.wait_for_timeout(400)
+
+
+def build_sample(out: Path) -> None:
+    """Build the carriers' sample page (it holds the walkthrough block) from the shipped content file."""
+    env = dict(os.environ, HK_HOST_TOML=str(REPO / "verify" / "host.toml"))
+    r = subprocess.run([sys.executable, "-X", "utf8", str(CARRIERS / "build.py"), "build", "--carrier", "html-explainer",
+                        "--content", str(SAMPLE), "--out", str(out)], env=env, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode or not out.exists():
+        sys.exit("the carriers' sample page did not build:\n" + r.stdout[-1500:] + r.stderr[-1500:])
+
+
+def shot_section(page, src: Path, section: str, name: str) -> None:
+    """One shot of a page scrolled to one section."""
+    page.set_viewport_size({"width": VIEW_W, "height": VIEW_H})
+    page.goto(src.as_uri())
+    page.wait_for_load_state("networkidle")
+    dismiss_hint(page)
+    ids = section_ids(page)
+    if section not in ids:
+        sys.exit(f"no section #{section} in {src.name}; ids: {ids}")
+    settle(page)
+    page.evaluate("id => document.getElementById(id).scrollIntoView({block: 'start', behavior: 'instant'})", section)
+    page.wait_for_timeout(900)
+    page.screenshot(path=str(ASSETS / name))
+    print(f"wrote docs/assets/{name} ({VIEW_W}x{VIEW_H}, {src.name} #{section})")
+
+
 def section_ids(page) -> list[str]:
     return page.eval_on_selector_all("section[id], [data-section][id]", "els => els.map(e => e.id)")
 
 
 def main() -> int:
-    if not EXPLAINER.exists():
-        sys.exit(f"missing {EXPLAINER.relative_to(REPO)}: build the example run first")
+    for need in (EXPLAINER, SURVEY):
+        if not need.exists():
+            sys.exit(f"missing {need.relative_to(REPO)}: build the example run and the survey demo first")
     work = SRC / "_shots"
     work.mkdir(exist_ok=True)
     shutil.copyfile(RUN / "source" / "pages" / "p001.png", work / "paper-p001.png")
@@ -74,29 +128,28 @@ def main() -> int:
         edge_check(page, SRC / "pipeline.html")
         shot_page(page, SRC / "pipeline.html", ASSETS / "pipeline.zh-TW.png", 1600, 840)
 
-        page.set_viewport_size({"width": 1440, "height": 900})
+        page.set_viewport_size({"width": VIEW_W, "height": VIEW_H})
         page.goto(EXPLAINER.as_uri())
         page.wait_for_load_state("networkidle")
-        # dismiss the operating-hint toast the way a reader would (its close button)
-        close = page.locator("#hint button, #hint [aria-label], #hint .x").first
-        if close.count():
-            close.click()
+        dismiss_hint(page)
         ids = section_ids(page)
         for name, where in EXPLAINER_SHOTS:
             if where is None:
-                page.evaluate("window.scrollTo(0, 0)")
+                page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
             elif where.startswith("#"):
                 if where[1:] not in ids:
                     sys.exit(f"no section {where} in the explainer; ids: {ids}")
-                page.evaluate("id => document.getElementById(id).scrollIntoView({block: 'start'})", where[1:])
+                page.evaluate("id => document.getElementById(id).scrollIntoView({block: 'start', behavior: 'instant'})", where[1:])
             else:
-                page.evaluate("window.scrollTo(0, document.body.scrollHeight)")  # sections render on scroll
-                page.wait_for_timeout(500)
+                settle(page)
                 if not page.evaluate(FIND_BLOCK, where[5:]):
                     sys.exit(f"no block starting with '{where[5:]}' in the explainer")
             page.wait_for_timeout(600)
             page.screenshot(path=str(ASSETS / name))
-            print(f"wrote docs/assets/{name} (1440x900, {where or 'first screen'})")
+            print(f"wrote docs/assets/{name} ({VIEW_W}x{VIEW_H}, {where or 'first screen'})")
+        shot_section(page, SURVEY, "comparison", "survey-comparison.png")
+        build_sample(work / "sample.html")
+        shot_section(page, work / "sample.html", "walk", "walkthrough.png")
         for name in ("explainer-top.png", "explainer-drift.png"):
             shutil.copyfile(ASSETS / name, work / name)
 
