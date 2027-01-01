@@ -14,7 +14,7 @@
   Quotes, locators, whys, schema shape, coverage and deck layout are checked by scripts; whether a why is
   the RIGHT why, whether a verdict word is earned and whether a key point transfers are reader checks.
 - **What was run:** Windows 11, Python 3.12.7, PyMuPDF 1.26.7, python-pptx 1.0.2, playwright 1.62 with
-  Chromium. The recorded results are `verify/controls_run.txt`; what was not run or not claimed is in
+  Google Chrome 159.0.8154.113 and its bundled Chromium 151.0.7922.34. The recorded results are `verify/controls_run.txt`; what was not run or not claimed is in
   `docs/EVIDENCE.md`.
 - **The demo paper is fictional** (`examples/fictional-paper/`, invented authors, journal and data), so
   no copyrighted paper is reproduced. Three control fixtures the code reads are excerpts of one CC BY 4.0

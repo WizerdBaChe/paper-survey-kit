@@ -103,6 +103,9 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 - 不宣稱逐步說明區塊在真實網站裡跑過：`HOSTS.md` 是原作者環境的接口規範，這個 repo 只跑 `build.py selftest` 的範例與壞輸入；播放器檔案的上游比對（AssetVault）同樣是 UNDETERMINED。
 - L13 的五個範本封面自測控制在空白底上印 SKIP（沒有範本可比），所以「封面不留範本殘餘」在這個 repo 只有程式路徑被跑過，
   沒有被範本資料驗證過。
+- v1.4.0 的乾淨環境：`verify/fresh_clone_run.txt` 的「v1.4.0 candidate」段，四次從乾淨 clone（commit 359c8a2）、空 HOME 的跑法：依賴齊全 13 of 13 ok、擋掉 PowerPoint 13 of 13 ok、
+  拿掉 `node` 時 K3 明確失敗（12 of 13，`MISSING DEPENDENCY: Node.js on PATH`）、只用 Playwright 內附 Chromium（擋下安裝的 Google Chrome，模擬）13 of 13 ok。
+  發版準備時較早的一輪，擋 PowerPoint 那次 K4 失敗過一次，之後單獨重跑三次都通過，原因沒有查清。
 - v1.3.0 的乾淨環境：`verify/fresh_clone_run.txt` 的「v1.3.0 candidate」段，四次從乾淨 clone（commit d5f939a）、空 HOME 的跑法：依賴齊全 13 of 13 ok、擋掉 PowerPoint 13 of 13 ok、
   拿掉 `node` 時 K3 明確失敗（12 of 13，`MISSING DEPENDENCY: Node.js on PATH`）、模擬沒有 `cmd` 的主機 13 of 13 ok（K5b 50 passed、1 skipped）。
 - v1.2.1 的乾淨環境：同一檔的「v1.2.1 candidate」段，四次從乾淨 clone（commit 084ee4c）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok、
