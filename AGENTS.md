@@ -7,7 +7,9 @@
   writing craft) and `paper-story` (narrative reconstruction: axis and storyline with a why on every step,
   drift table with verbatim quotes, key point as reusable logic, a practice explainer page, an optional
   formal English deck) — plus the two shared tools they need (`tools/carriers`, `tools/page-fill-gate`),
-  a fictional demo paper, a full worked run on it, and two-sided acceptance controls. Index: `llms.txt`.
+  two written norms the skills point to (`reference-impl/references/writing-norms/`: a self-consistency read and
+  claim reach; procedures, no script enforces them), a fictional demo paper, a full worked run on it, and two-sided
+  acceptance controls. Index: `llms.txt`.
 - **What is enforced by code and what is only a workflow rule:** `docs/EVIDENCE.md` "Enforcement map".
   Quotes, locators, whys, schema shape, coverage and deck layout are checked by scripts; whether a why is
   the RIGHT why, whether a verdict word is earned and whether a key point transfers are reader checks.
@@ -17,8 +19,9 @@
 - **The demo paper is fictional** (`examples/fictional-paper/`, invented authors, journal and data), so
   no copyrighted paper is reproduced. Three control fixtures the code reads are excerpts of one CC BY 4.0
   open-access paper (`THIRD_PARTY_NOTICES.md`).
-- **Network and side effects:** no network calls by the scripts; `playwright` starts a local headless
-  Chromium for page measurement and screenshots; a page made from `deck-shell.html` links Google Fonts
+- **Network and side effects:** no network calls by the scripts; for page measurement and screenshots
+  `playwright` starts a local headless browser (the installed Google Chrome, or its own Chromium when Chrome
+  cannot start); a page made from `deck-shell.html` links Google Fonts
   (fetched by the browser that opens it), the explainer pages do not; `lab_deck.py --render` drives PowerPoint through COM (Windows, only when asked). The
   acceptance script copies `reference-impl/` and the example run into a scratch folder, mutates and deletes it.
 - **If you only read and do not execute:** read `docs/EVIDENCE.md`, then `verify/controls_run.txt` as the
@@ -72,6 +75,9 @@ The tree under `reference-impl/` maps 1:1 onto a `~/.claude` home:
 | `reference-impl/tools/page-fill-gate/` | `~/.claude/tools/page-fill-gate/` | the carriers' fill gate and the renderer's S7b |
 | `reference-impl/tools/blank-space-gauge/layouts.json` | `~/.claude/tools/blank-space-gauge/layouts.json` | the fill gate's fixed-canvas (`canvas`) class reads its layout vocabulary from here; only this one data file ships, not the gauge tool |
 | `reference-impl/hooks/_lib/{roots,tree,hosts}.py` | `~/.claude/hooks/_lib/` | machine roots; skip if your home already has these files |
+| `reference-impl/hooks/_lib/page_browser.py` | `~/.claude/hooks/_lib/page_browser.py` | opens the browser for page checks and screenshots (renderer, `shot.py`, both carriers, fill gate) |
+| `reference-impl/tools/pptx-render/pptx_render.py` | `~/.claude/tools/pptx-render/pptx_render.py` | `lab_deck.py` ends PowerPoint through it; needed on Windows with PowerPoint |
+| `reference-impl/references/writing-norms/` | `~/.claude/references/writing-norms/` | the self-consistency read and claim reach that both skills point to |
 | `verify/host.toml` | `~/.claude/adapt/host.toml` (or point `HK_HOST_TOML` at it) | roots.py refuses to guess without a host file |
 
 Set `PAPER_DISTILL_HOME` to the folder that will hold the paper library.

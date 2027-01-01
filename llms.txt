@@ -2,7 +2,7 @@
 
 > Two Claude Code skills for reading one research paper: paper-distill audits its evidence (IMRaD skeleton, claim audit with calibrated verdict words, figure cards) and paper-story rebuilds its story with a why on every step (axis, storyline, drift with verbatim quotes, key point as reusable logic), rendered to a practice explainer page and an optional formal English deck on a template-free blank base. Every step is gated by scripts. Ships with a fictional demo paper and a full worked run. Tested on Windows 11 and Python 3.12.
 
-Start at AGENTS.md. Pin a release tag, not main: https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.3.0 (current). Code MIT, documentation CC BY 4.0.
+Start at AGENTS.md. Pin a release tag, not main: https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.4.0 (current). Code MIT, documentation CC BY 4.0.
 
 ## Read-only route (no command execution)
 
@@ -29,6 +29,7 @@ Start at AGENTS.md. Pin a release tag, not main: https://github.com/WizerdBaChe/
 
 - [reference-impl/skills/paper-distill/references/](reference-impl/skills/paper-distill/references/): reading method, claim audit, figure reading, writing craft, output spec, design rationale
 - [reference-impl/skills/paper-story/references/](reference-impl/skills/paper-story/references/): narrative axis, logic extraction, presentation formats, talk conventions, formal deck, bridge between the skills
+- [reference-impl/references/writing-norms/self-consistency.md](reference-impl/references/writing-norms/self-consistency.md): the self-consistency read (do numbers, figures and citations agree with each other and with their sources; a written procedure, no script); its kind 5 uses [claim-reach.md](reference-impl/references/writing-norms/claim-reach.md)
 - [reference-impl/tools/carriers/README.md](reference-impl/tools/carriers/README.md): content file to stamped HTML / PPTX
 - [reference-impl/tools/page-fill-gate/README.md](reference-impl/tools/page-fill-gate/README.md): page fill measurement
 

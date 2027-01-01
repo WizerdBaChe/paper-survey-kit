@@ -20,7 +20,9 @@ paper-survey-kit/
 │   ├── tools/carriers/            內容檔 → 蓋章的 HTML / PPTX（html-explainer、pptx-explainer）；explainer/3 的逐步說明區塊（common/walkthrough.py + vendor/step-player/）；explainer/4 的詞庫引用（common/termref.py，讀取器沒有出貨）；look.json 決定說明頁外觀；HOSTS.md 網站端接口規範
 │   ├── tools/page-fill-gate/      量頁面填滿度
 │   ├── tools/blank-space-gauge/   只有 layouts.json（填滿檢查的固定畫布類別讀它）
-│   └── hooks/_lib/                roots.py / tree.py / hosts.py：機器根目錄
+│   ├── tools/pptx-render/         pptx_render.py：lab_deck 量完版面後怎麼結束 PowerPoint
+│   ├── references/writing-norms/  自我對帳清單（self-consistency.md）與主張觸及範圍（claim-reach.md）；寫下來的做法，沒有程式強制
+│   └── hooks/_lib/                roots.py / tree.py / hosts.py：機器根目錄；page_browser.py：頁面檢查與截圖開哪個瀏覽器
 ├── examples/
 │   ├── fictional-paper/           make_paper.py → 虛構論文 paper.pdf（含刻意的證據缺口）
 │   ├── library/Placeholder2026_wax-delay-bridges/   在虛構論文上完整跑一次的成果
@@ -69,6 +71,7 @@ sequenceDiagram
 | 你想改的事 | 改這裡 |
 |---|---|
 | 讀論文的方法（倒著讀、出處標籤、判定詞） | `reference-impl/skills/paper-distill/SKILL.md` 與 `references/` |
+| 交出前的自我對帳（七類問題、誰來讀、怎麼記） | `reference-impl/references/writing-norms/self-consistency.md`（`claim-audit.md`、`talk-conventions.md` 指向它） |
 | 主軸、故事線、偏移的十種徵兆、key point | `reference-impl/skills/paper-story/SKILL.md` 與 `references/` |
 | 說明頁的版面 | `reference-impl/tools/carriers/html-explainer/`（改載體，所有產出一起變；不要手改 HTML） |
 | 說明頁的外觀（文章版／原本的樣子） | `reference-impl/tools/carriers/html-explainer/look.json`；單次用 `build.py build --look plain`；原地重建會沿用舊頁記錄的外觀 |
@@ -84,6 +87,7 @@ sequenceDiagram
 
 - Windows 11、Python 3.12.7（實測環境）。其他 OS 未實測。
 - 套件：`pymupdf python-pptx pillow lxml jsonschema playwright matplotlib pytest`，再跑 `python -m playwright install chromium`。
+- 頁面量測與截圖優先用電腦裡已裝的 Google Chrome，開不起來才用 Playwright 內附的 Chromium（仍要安裝，作為後備）；兩者量到的尺寸可能不同。
 - 逐步說明區塊（`explainer/3` `walkthrough`）的資料檢查要用 Node.js（`node` 在 PATH 上）；沒有時 `build.py` 對含這種區塊的內容檔回報 `walkthrough: node is needed to check walkthrough data (the player model runs in node); install Node.js`（`common/walkthrough.py` 的原文）並停止，不蓋章。
 - `HK_HOST_TOML` 指向 `verify/host.toml`（或複製到 `~/.claude/adapt/host.toml`）；`PAPER_DISTILL_HOME` 指向論文庫。
 - `lab_deck.py --render`（用 PowerPoint 量版面，L10）需要 Windows + PowerPoint；不加 `--render` 也能產簡報。

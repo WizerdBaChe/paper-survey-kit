@@ -3,6 +3,41 @@
 All notable changes to this repository. Versions follow semantic versioning: minor = new capability,
 patch = fix.
 
+## [1.4.0] - 2027-01-01
+
+New capability: a written self-consistency read. A reader who did not write the document checks whether its numbers,
+figures and citations agree with each other and with their sources, across seven kinds of question; no tool enforces it.
+The shipped files move to origin commit `290d591b4` (35 files of `reference-impl/` changed against v1.3.0, 14 added).
+
+### Added
+
+- `references/writing-norms/self-consistency.md` (the read) and `claim-reach.md` (what a claim asserts, limitation vs
+  defect), which it points to. `paper-distill` asks kinds 1, 2 and 4 at `full` depth, and at any depth when a number from
+  the paper will be used; `paper-story` calls for one read of the finished talk against the paper.
+- `paper-distill`: 14 figure types in the figure-reading table (semiconductor and optics plots).
+- Carriers: `explainer/5`, `[[m:words]]` marks a key phrase (a highlighter stroke on a page, bold in a deck).
+- `hooks/_lib/page_browser.py`: page checks and screenshots open the installed Google Chrome, and fall back to
+  Playwright's bundled browser with one line on stderr.
+- `tools/pptx-render/pptx_render.py`: how `lab_deck.py` ends PowerPoint.
+
+### Fixed
+
+- Page-fill gate at phone width: content-visibility chapters are laid out and folded `<details>` opened before the width
+  is read; squeezed text is measured there too; a page whose stylesheet was lost reports no width instead of a wrong one.
+- `lab_deck.py` quits PowerPoint only when it is hidden and holds no presentation.
+- Carriers: a stamp that is not an object reads as a broken stamp instead of crashing; a walkthrough's `alt` is a plain
+  field.
+- Carriers (`html-explainer` v29): a link inside the page jumps without the scroll animation, which stopped short on long
+  pages; Backspace returns to the chapter and offset it left.
+
+### Changed
+
+- The example run, the survey demo pages and the README pictures are those of v1.3.0, not rebuilt (their pages carry
+  the stamp of `html-explainer` v26).
+- One shipped test is edited: the key-phrase stroke test reads the stroke after scrolling back to it, because installed
+  Chrome 159 holds the transition of an off-screen chapter and the test reported a failure there (E19).
+- Declared edits: E18 to E25 and R14 are new (`docs/BUILD-SPEC.md` §9).
+
 ## [1.3.0] - 2026-12-22
 
 New capability: page looks, slide-only papers in a survey, a deck reader and a side column. The shipped files move to origin

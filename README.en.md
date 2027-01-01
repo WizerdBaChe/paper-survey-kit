@@ -48,7 +48,7 @@ This repo reads one paper two ways and keeps both in one run folder:
 Paste this to Claude Code (or any agent that can read files and run Python):
 
 ```text
-Read AGENTS.md in https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.3.0 (pinned to tag v1.3.0, not main) and follow it:
+Read AGENTS.md in https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.4.0 (pinned to tag v1.4.0, not main) and follow it:
 1. run verify/run_controls.py and compare the result with verify/controls_run.txt;
 2. list which paths in BUILD-SPEC §8 map to what in my environment and wait for my confirmation;
 3. then install the two skills and the tools they need into my ~/.claude.
@@ -73,32 +73,12 @@ flowchart LR
   E -. on explicit request .-> I[formal PPTX<br/>blank base L1–L16]
 ```
 
-## What's new (v1.3.0)
+## What's new (v1.4.0)
 
-- **A new look for the explainer page.** The default is now an article layout on a rice-paper ground: chapters on the left,
-  a section quick-reference on the right, a fixed reading measure between them. For the previous look, set `look` to `plain`
-  in `tools/carriers/html-explainer/look.json`: pages built from then on use it. A page that already exists keeps its own
-  look until you rebuild it with `build.py build --look plain`.
-- **A comparison can hold papers you know only from someone's slides.** `survey@2` takes them in `slide_sources`; the page
-  marks them `*` and says they were not deep-read, and the formal deck refuses them. The new `deck_extract.py` reads
-  someone else's deck into per-slide text and tables (tables PowerPoint wraps and equations included); you or your agent
-  then write the list of such papers, `papers.json`, from it. [`examples/survey-demo/`](examples/survey-demo/) shows a
-  finished one.
-- **More pictures fit on a one-page-per-paper slide.** Beyond three tiles, the first three stay on top and the rest stack in
-  a right column beside a narrower table; up to three tiles, nothing changes.
-- **A glossary row can point at an outside term store** (`ref` in `explainer/4`). The store reader is **not part of this
-  repo**: ordinary glossary rows build as usual, a `ref` row stops with an error that says so.
-- **Fixes:** a short table column no longer breaks after every character; a slide-table sentence is no longer cut at `Fig.`,
-  `ca.` or inside brackets; surnames of several words (`van der Waals`) stay whole; the page-fill gate warns about text
-  that a long title has squeezed into a strip.
-- **The example run and every picture were rebuilt with this version.** The example deck was also measured in PowerPoint for
-  the first time, which found one text running over its box; it is fixed.
+- **A self-consistency read.** A reader who did not write the document checks whether its numbers, figures and citations agree with each other and with their sources, across seven kinds of question. It is a written procedure; no tool enforces it. See [`self-consistency.md`](reference-impl/references/writing-norms/self-consistency.md).
+- **Also:** the audit and talk methods now call for that read; 14 more figure types in the figure-reading table; a highlighter stroke for a key phrase on the explainer page (`[[m:words]]`, `explainer/5`); the page check also looks at the phone width for squeezed text and for overflow inside folded blocks; page measurement and screenshots use the installed Chrome (Playwright's bundled browser if there is none); after measuring a deck, PowerPoint is quit only when it has no window and no open presentation.
 
-Before that (v1.2.x): a presentation profile per paper (`story@7`, gates S21–S23), selection and comparison pages for a
-multi-paper survey (L15, L16), the walkthrough block (`explainer/3`); v1.2.1 was never
-published on its own: its fixes to a Linux test and the S11 coverage check arrive with v1.3.0.
-Earlier: two venue profiles and the relation layer (v1.1.0; the `rg.py` it reads is **not part of this repo**), first public
-release (v1.0.0). Full list: [`CHANGELOG.md`](CHANGELOG.md).
+Previous release (v1.3.0): the article look of the explainer, slide-only papers in a comparison, and `deck_extract.py` for reading someone else's deck. Full list in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## You want… read…
 
@@ -116,7 +96,7 @@ release (v1.0.0). Full list: [`CHANGELOG.md`](CHANGELOG.md).
 - Scripts check presence, emptiness and verbatim quotes; **whether a why is right, a verdict earned or a key point transferable stays a reader's call**. See the Enforcement map in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 - The explainer page is Traditional Chinese; the formal deck is English.
 - Tested only on Windows 11 + Python 3.12; PowerPoint layout measurement (`--render`) needs Windows + PowerPoint.
-- Required: `pymupdf python-pptx pillow lxml jsonschema playwright matplotlib pytest` plus `python -m playwright install chromium`, and Node.js (the walkthrough block's data check); without `jsonschema`, `playwright` or `node` the acceptance controls fail loudly (see [`verify/fresh_clone_run.txt`](verify/fresh_clone_run.txt)). Only PowerPoint is optional; without it those cases print SKIP.
+- Required: `pymupdf python-pptx pillow lxml jsonschema playwright matplotlib pytest` plus `python -m playwright install chromium`, and Node.js (the walkthrough block's data check); without `jsonschema`, `playwright` or `node` the acceptance controls fail loudly (see [`verify/fresh_clone_run.txt`](verify/fresh_clone_run.txt)). PowerPoint and Google Chrome are optional: without PowerPoint those cases print SKIP, without Chrome Playwright's bundled browser is used.
 - PyMuPDF is AGPL-3.0 (or commercial).
 - Full limits and the manual acceptance list: [`docs/DEVELOPER.md`](docs/DEVELOPER.md).
 

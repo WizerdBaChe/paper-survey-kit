@@ -2,7 +2,8 @@
 
 Checked on 2026-12-22 (v1.3.0: the ten new files of `reference-impl/` were checked and none is third-party; the
 control-fixture and runtime-dependency rows were first checked 2026-11-03, the Node.js row 2026-12-10, and no dependency was
-added since). Everything else in this repository is the author's own work (see `LICENSE`,
+added since). v1.4.0 (2027-01-01) adds fourteen files to `reference-impl/`; none is third-party material (the two
+notes under "Ideas taken from other projects" credit ideas, not text). Everything else in this repository is the author's own work (see `LICENSE`,
 `LICENSE-DOCS`); the demo paper in `examples/fictional-paper/` is fictional and written for this kit.
 
 ## Control fixtures cut from an open-access paper (CC BY 4.0)
@@ -51,11 +52,25 @@ carrier's vendor files), not third-party code; they are covered by this reposito
 
 The files under `reference-impl/tools/carriers/html-explainer/vendor/` (`site.css`, `site.js`, `theme.css`,
 `odometer-counter.css`, `odometer-counter.js`, `copy-feedback-button.css`, `copy-feedback-button.js`,
-`prose-doc-layer.css`) are the author's own assets as well, under the same licence. The rice-paper
-ground is SVG noise written in `site.css`; no picture file is involved. The rolling number was written from scratch after
-watching a public demo of the effect (screenbench.dev, "Odometer Counter"); no code, markup or values were copied.
+`prose-doc-layer.css`, `highlighter-stroke.css`, `highlighter-stroke.js`) are the author's own assets as well, under the same licence. The rice-paper
+ground is SVG noise written in `site.css`; no picture file is involved. The rolling number and the highlighter stroke were
+written from scratch after watching public demos of the effects (screenbench.dev, "Odometer Counter" and "Highlighter
+Stroke"); no code, markup or values were copied.
+
+Page checks open the Google Chrome already installed on your machine when there is one (Google's own terms); it is
+not downloaded or shipped by this repository.
 
 This repository's MIT code imports PyMuPDF; it does not include or modify it.
+
+## Ideas taken from other projects (no text or code copied)
+
+- `reference-impl/references/writing-norms/claim-reach.md` restates, in the author's own words and with the
+  author's additions, concepts read in [WenyuChiou/academic-writing-skills](https://github.com/WenyuChiou/academic-writing-skills)
+  at `404eb2aacbd8` (MIT, Copyright (c) 2026 Wenyu Chiou).
+- The seven kinds of question in `reference-impl/references/writing-norms/self-consistency.md` were worked out by
+  turning around the checklist of [jingshouyan/academic-integrity-geng](https://github.com/jingshouyan/academic-integrity-geng)
+  at `b586c323` (Apache-2.0). This repository's read asks whether a document agrees with itself and its sources; it
+  is not for judging people.
 
 ## Web fonts loaded by generated pages
 

@@ -1,11 +1,12 @@
 # 證據（EVIDENCE）
 
 這份說明這次發版實際量了什麼、每條方法規則從哪來、哪些由程式強制、哪些不宣稱。
-行號以 v1.3.0 的 `reference-impl/` 為準，每次發版重新核對（v1.3.0 用 relines 從 v1.2.1 重新對映，6 個行號移動、0 個遺失）。
+行號以 v1.4.0 的 `reference-impl/` 為準，每次發版重新核對（v1.4.0 用 relines 從 v1.3.0 重新對映，13 個行號移動、0 個遺失）。
 
-## 實測（v1.3.0）
+## 實測（v1.4.0）
 
-環境：Windows 11、Python 3.12.7、PyMuPDF 1.26.7、python-pptx 1.0.2、playwright 1.62.0、jsonschema 4.26.0、pytest 9.1.1。
+環境：Windows 11、Python 3.12.7、PyMuPDF 1.26.7、python-pptx 1.0.2、playwright 1.62.0、jsonschema 4.26.0、pytest 9.1.1、node v24.22.1；
+頁面檢查與截圖用安裝的 Google Chrome 159.0.8154.113，沒有時用 Playwright 內附的 Chromium 151.0.7922.34。
 
 **驗收控制（`verify/controls_run.txt`）：13 of 13 ok。** 每一行印出正確版與突變版兩個值：
 
@@ -23,7 +24,7 @@
 K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位），控制項當場判 MISMATCH，改成 V2 真正比對的
 `paper_says.conclusion_quote` 後才通過。這次失敗沒有被吞掉，就是控制項本身會報錯的證據。
 
-**示範成果（`examples/library/Placeholder2026_wax-delay-bridges/`）**：說明頁、檢查閘紀錄與簡報在 v1.3.0 重產；審計內容（`cards.json`）與故事內容（`story.json`）仍是 v1.0.x 寫的，只有一格簡報文字改短（見下）：
+**示範成果（`examples/library/Placeholder2026_wax-delay-bridges/`）**：v1.4.0 沒有重產，以下是 v1.3.0 的紀錄。說明頁、檢查閘紀錄與簡報在 v1.3.0 重產；審計內容（`cards.json`）與故事內容（`story.json`）仍是 v1.0.x 寫的，只有一格簡報文字改短（見下）：
 
 - `verify_run.py`：VERIFY PASS，0 FAIL、0 WARN；學習紀錄 67 個出處標籤、13 個詞彙。
 - `render_story.py`：RESULT PASS，0 FAIL、0 WARN（`story-gates.txt`）。重點數字：主軸 5 項、故事線 7 段、邏輯鏈 4 環；
@@ -55,16 +56,16 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 
 | 規則（文件出處） | 強制方式 | 位置 |
 |---|---|---|
-| story.json 符合 schema | 程式強制（FAIL） | `reference-impl/skills/paper-story/scripts/render_story.py:215`（S1）；`verify_story.py:192`（V1） |
-| 每一步都有「為什麼」，且不是重複 what（paper-story SKILL.md） | 程式強制（FAIL） | `render_story.py:230`（S2）；`verify_story.py:211`（V2） |
-| 主軸、故事線、邏輯鏈、偏移每項附出處 | 程式強制（FAIL） | `render_story.py:255`（S3） |
-| 偏移的每列引句逐字出現在 `source/paper.txt` | 程式強制（FAIL） | `render_story.py:1001`（S10）；`verify_story.py:312` 轉成 V11 |
-| 每個章節、圖、表都被引用或列入 skipped 並附理由 | 程式強制（FAIL） | `render_story.py:1065`（S11） |
-| 每個探針異常都被分類 | 程式強制 | `render_story.py:1115`（S12） |
-| 十種偏移徵兆逐一宣告 found / none | 程式強制 | `render_story.py:1183`（S13） |
-| key point 的每個角色都綁定到這篇的對應物 | 程式強制（FAIL） | `render_story.py:552`（S15） |
+| story.json 符合 schema | 程式強制（FAIL） | `reference-impl/skills/paper-story/scripts/render_story.py:216`（S1）；`verify_story.py:192`（V1） |
+| 每一步都有「為什麼」，且不是重複 what（paper-story SKILL.md） | 程式強制（FAIL） | `render_story.py:231`（S2）；`verify_story.py:211`（V2） |
+| 主軸、故事線、邏輯鏈、偏移每項附出處 | 程式強制（FAIL） | `render_story.py:256`（S3） |
+| 偏移的每列引句逐字出現在 `source/paper.txt` | 程式強制（FAIL） | `render_story.py:1002`（S10）；`verify_story.py:312` 轉成 V11 |
+| 每個章節、圖、表都被引用或列入 skipped 並附理由 | 程式強制（FAIL） | `render_story.py:1066`（S11） |
+| 每個探針異常都被分類 | 程式強制 | `render_story.py:1116`（S12） |
+| 十種偏移徵兆逐一宣告 found / none | 程式強制 | `render_story.py:1184`（S13） |
+| key point 的每個角色都綁定到這篇的對應物 | 程式強制（FAIL） | `render_story.py:553`（S15） |
 | key point 不含數字與單位 | 程式強制（WARN） | `verify_story.py:263`（V5） |
-| 說明頁版面不溢出、頁面填滿度 | 程式強制 | `render_story.py:1695`（S7）、`render_story.py:1736`（S7b）；`reference-impl/tools/page-fill-gate/` |
+| 說明頁版面不溢出、頁面填滿度 | 程式強制 | `render_story.py:1696`（S7）、`render_story.py:1737`（S7b）；`reference-impl/tools/page-fill-gate/` |
 | cards.json 符合 schema，出處標籤只能是 author / verified / inferred / assumed | 程式強制（FAIL） | `reference-impl/skills/paper-distill/assets/cards.schema.json:122`；`paper-distill/scripts/verify_run.py:203`（V1） |
 | 判定詞只能是 provisional / leaning / hypothetical / withhold | 程式強制（schema enum） | `cards.schema.json:143` |
 | 審計引句逐字出現在文字層 | 程式強制（WARN，文字層可能不完整） | `verify_run.py:240`（V2） |
@@ -73,7 +74,7 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 | 裁圖不得裁壞（已知壞樣本必須被擋） | 程式強制（雙側） | `paper-distill/scripts/crop.py:98`、`crop.py:102` |
 | 圖說截斷檢查 | 程式強制（雙側） | `paper-distill/scripts/ingest.py:237` |
 | 投影片 4:3、全英文、最後一頁是 Thanks | 程式強制（FAIL） | `paper-story/scripts/lab_deck.py:1367`（L1）、`lab_deck.py:1369`（L2）、`lab_deck.py:1386`（L4） |
-| Result 數字附呈現形式規定的條件、Conclusion 的作者形容詞附數字、每個呈現形式欄位有圖或宣告缺席（`story@7`） | 程式強制（WARN） | `render_story.py:344`（S21）、`:385`（S22）、`:406`（S23）；`verify_story.py` 轉成 V24–V26 |
+| Result 數字附呈現形式規定的條件、Conclusion 的作者形容詞附數字、每個呈現形式欄位有圖或宣告缺席（`story@7`） | 程式強制（WARN） | `render_story.py:345`（S21）、`:386`（S22）、`:407`（S23）；`verify_story.py` 轉成 V24–V26 |
 | survey 選文頁與比較頁依場館版型出現（完整版有、極簡版放備忘稿） | 程式強制（WARN） | `lab_deck.py:1428`（`survey_gate`，L15） |
 | 比較表的數字出現在該篇的 story.json | 程式強制（WARN） | `lab_deck.py:1416`（`survey_numbers_gate`，L16） |
 | 投影片文字不超出框、標題一行（PowerPoint 量測） | 程式強制（需 `--render`） | `lab_deck.py:1584`（L10） |
@@ -84,6 +85,12 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 | 「為什麼」寫得對不對、key point 能不能搬到別篇 | 流程規則（讀者判斷） | `paper-story/references/logic-extraction.md` |
 | 作者不驗自己（verify 由另一個 session 跑） | 流程規則 | 兩個 SKILL.md |
 | 說明頁與正式簡報不互轉 | 流程規則 | `paper-story/SKILL.md` |
+| 自我對帳：由沒寫的讀者查數字、圖、引用彼此與原始出處是否對得上（七類） | 流程規則（沒有程式強制） | `reference-impl/references/writing-norms/self-consistency.md` |
+| 深讀到 `full`、或要用這篇的數字時問第 1、2、4 類；上台簡報交出前對一遍 | 流程規則 | `paper-distill/references/claim-audit.md`、`paper-story/references/talk-conventions.md` |
+| 主張觸及的範圍要各有支持、限制與缺陷分開寫 | 流程規則（`cards.json` 的 `reach[]` 只限定可填的值） | `reference-impl/references/writing-norms/claim-reach.md` |
+| `[[m:words]]` 只能用在 `explainer/5`，而且裡面只能是一般文字 | 程式強制（拒絕建置） | `reference-impl/tools/carriers/common/content.py:154` |
+| 說明頁沒有量到手機寬度就不蓋章 | 程式強制（FAIL） | `reference-impl/tools/carriers/html-explainer/gates.py:292` |
+| PowerPoint 只在看不到視窗又沒有開簡報時才關 | 程式強制 | `reference-impl/tools/pptx-render/pptx_render.py:26` |
 
 ## 不宣稱
 
@@ -96,15 +103,15 @@ K6 的突變在第一次寫錯欄位（cards.json 沒有叫 `quote` 的欄位）
 - 不宣稱逐步說明區塊在真實網站裡跑過：`HOSTS.md` 是原作者環境的接口規範，這個 repo 只跑 `build.py selftest` 的範例與壞輸入；播放器檔案的上游比對（AssetVault）同樣是 UNDETERMINED。
 - L13 的五個範本封面自測控制在空白底上印 SKIP（沒有範本可比），所以「封面不留範本殘餘」在這個 repo 只有程式路徑被跑過，
   沒有被範本資料驗證過。
-- v1.3.0 的乾淨環境：`verify/fresh_clone_run.txt` 最前面四次從乾淨 clone（commit d5f939a）、空 HOME 的跑法：依賴齊全 13 of 13 ok、擋掉 PowerPoint 13 of 13 ok、
+- v1.3.0 的乾淨環境：`verify/fresh_clone_run.txt` 的「v1.3.0 candidate」段，四次從乾淨 clone（commit d5f939a）、空 HOME 的跑法：依賴齊全 13 of 13 ok、擋掉 PowerPoint 13 of 13 ok、
   拿掉 `node` 時 K3 明確失敗（12 of 13，`MISSING DEPENDENCY: Node.js on PATH`）、模擬沒有 `cmd` 的主機 13 of 13 ok（K5b 50 passed、1 skipped）。
-- v1.2.1 的乾淨環境：同一檔接下來四次從乾淨 clone（commit 084ee4c）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok、
+- v1.2.1 的乾淨環境：同一檔的「v1.2.1 candidate」段，四次從乾淨 clone（commit 084ee4c）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok、
   拿掉 `node` 時 K3 明確失敗（9 of 10，`MISSING DEPENDENCY: Node.js on PATH`）；模擬沒有 `cmd` 的主機時 K5b 為 50 passed、1 skipped，10 of 10 ok，
   同一模擬在 v1.2.0 是 K5b 1 failed（9 of 10）。這是在 Windows 上的模擬，不是 Linux 實跑；Linux 上的修正結果要等外部冷跑確認。
-- v1.2.0 的乾淨環境：同一檔再接下來五次從乾淨 clone（commit 65f7724）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok；
+- v1.2.0 的乾淨環境：同一檔的「v1.2.0 candidate」段，五次從乾淨 clone（commit 65f7724）、空 HOME 的跑法：依賴齊全 10 of 10 ok、擋掉 PowerPoint 10 of 10 ok；
   把 `node` 從 PATH 拿掉時 K3 明確失敗（9 of 10，其餘九項 ok），失敗原因是 `build.py selftest` 自己印出的 `walkthrough: node is needed to check walkthrough data (the player model runs in node); install Node.js`（`common/walkthrough.py` 的原文）；
   擋掉 `jsonschema` 時 K1、K2、K3 失敗（7 of 10），擋掉 `playwright` 時 K2、K3、K4 失敗（7 of 10）。這三個必要依賴缺任何一個都是明確失敗，不是通過。擋依賴的工具是維護者本機的發版工具，不在這個 repo 裡。
-- v1.1.0 的乾淨環境不是全綠：同一檔的後半段記了五次從乾淨 clone、空 HOME 的跑法。擋掉 PowerPoint 後 10 of 10 ok；
+- v1.1.0 的乾淨環境不是全綠：同一檔的「Earlier transcript (v1.1.0 candidate…)」段記了五次從乾淨 clone、空 HOME 的跑法。擋掉 PowerPoint 後 10 of 10 ok；
   有 PowerPoint 又把 USERPROFILE 指到空資料夾時，K2 第一次失敗（9 of 10，原因未查清），修正 COM 錯誤處理後的第五次是 10 of 10
   （PowerPoint 案例實際有跑），所以那次失敗沒有重現、也沒有被解釋；擋掉 jsonschema 或 playwright 時 K1／K3／K4 明確失敗。
 - 不宣稱審計結論正確：腳本只證明「有寫、有出處、引句是原文」，不證明判斷是對的。

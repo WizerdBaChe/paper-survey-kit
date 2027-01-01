@@ -80,7 +80,7 @@
 把下面這段貼給 Claude Code（或其他能讀檔、跑 Python 的 agent）：
 
 ```text
-請讀 https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.3.0 （固定在 tag v1.3.0，不要用 main）裡的 AGENTS.md，照它的步驟：
+請讀 https://github.com/WizerdBaChe/paper-survey-kit/tree/v1.4.0 （固定在 tag v1.4.0，不要用 main）裡的 AGENTS.md，照它的步驟：
 1. 先跑 verify/run_controls.py，把結果和 verify/controls_run.txt 對照後告訴我；
 2. 列出 BUILD-SPEC §8 裡哪些路徑要對應到我的環境，等我確認；
 3. 確認後把兩個 skill 和它們需要的工具裝進我的 ~/.claude。
@@ -109,18 +109,12 @@ flowchart LR
   E -. 明確要求才做 .-> I[正式簡報 PPTX<br/>空白底 L1–L16]
 ```
 
-## 這版有什麼（v1.3.0）
+## 這版有什麼（v1.4.0）
 
-- **說明頁換了新外觀。** 預設是宣紙底的文章版：左邊章節、右邊本節速查、中間固定閱讀寬度。想要原本的樣子，把 `tools/carriers/html-explainer/look.json` 的 `look` 改成 `plain`，之後新產的頁面就是舊外觀；已經產過的頁面會沿用自己的外觀，用 `build.py build --look plain` 換。
-- **多篇比較可以收「只看過別人簡報」的論文。** `survey@2` 的 `slide_sources` 收這種論文，說明頁標 `*` 並寫明沒有深讀，正式簡報直接拒收。
-  新的 `deck_extract.py` 把別人的簡報讀成每頁的文字與表格（含 PowerPoint 包起來的表格與公式），你或 agent 再照它寫成這種論文的清單 `papers.json`。寫好的樣子看 [`examples/survey-demo/`](examples/survey-demo/)。
-- **一篇一頁的簡報放得下更多圖。** 超過三格時，前三格留在上方，其餘疊在右側，表格縮窄讓位；三格以內版面不變。
-- **詞彙可以引用外部詞庫**（`explainer/4` 的 `ref`）。詞庫讀取器**不在這個 repo 裡**：一般詞彙照常產頁，用到 `ref` 會明確報錯。
-- **修正：** 表格的短欄不再被擠成一字一行；簡報表格切句不再斷在 `Fig.`、`ca.` 或括號裡；`van der Waals` 這類兩個字以上的姓氏不再只剩最後一個字；頁面填滿檢查會警告被長標題擠成直條的文字。
-- **示範成果與配圖全部用這版重產。** 示範簡報也第一次用 PowerPoint 實際量過版面，量出一格文字超出框，已經修好。
+- **多了一份「自我對帳」清單。** 請一位沒寫這份文件的讀者（人或另一個 agent）檢查：裡面的數字、圖和引用，彼此對不對得上、和原始出處對不對得上，分七類問題。它是一份寫下來的做法，沒有任何工具會強制執行。見 [`self-consistency.md`](reference-impl/references/writing-norms/self-consistency.md)。
+- **其他更新：** 深讀和上台簡報的方法文件加上這一步；讀圖表多了 14 種圖；說明頁可以在重點句畫螢光筆（`explainer/5` 的 `[[m:文字]]`）；頁面檢查在手機寬度也看文字有沒有被擠窄、收合區塊打開後有沒有超出；量版面和截圖改用電腦裡的 Chrome（沒有就用 Playwright 內附的瀏覽器）；簡報量完版面後，只有看不到視窗、也沒開任何簡報的 PowerPoint 才會被關掉。
 
-前一版（v1.2.x）：每篇論文宣告一種呈現形式（`story@7`，檢查閘 S21–S23）、多篇 survey 的選文頁與比較頁（L15、L16）、說明頁的逐步說明區塊（`explainer/3`）；v1.2.1 沒有單獨發布，它修的 Linux 測試與 S11 覆蓋檢查隨 v1.3.0 一起出來。
-更早：兩種報告版型與人物關聯層（v1.1.0，關聯層要讀的 `rg.py` **不在這個 repo 裡**）、首次公開（v1.0.0）。完整清單見 [`CHANGELOG.md`](CHANGELOG.md)。
+前一版（v1.3.0）：說明頁換成文章版外觀、多篇比較可以收只看過簡報的論文、讀別人簡報的 `deck_extract.py`。完整清單見 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 你想要……就讀……
 
@@ -138,7 +132,7 @@ flowchart LR
 - 腳本查的是「有沒有、空不空、是不是原文」；**「為什麼」寫得對不對、判定詞合不合理、key point 能不能搬走，仍要人判斷**。每條規則是程式強制或流程規則，見 [`docs/EVIDENCE.md`](docs/EVIDENCE.md) 的 Enforcement map。
 - 說明頁是繁體中文，正式簡報是英文。
 - 只在 Windows 11 + Python 3.12 實測；PowerPoint 版面量測（`--render`）需要 Windows + PowerPoint。
-- 必要依賴：`pymupdf python-pptx pillow lxml jsonschema playwright matplotlib pytest` 加 `python -m playwright install chromium`，另需 Node.js（逐步說明區塊的資料檢查）；少了 `jsonschema`、`playwright` 或 `node`，驗收控制會明確失敗（見 [`verify/fresh_clone_run.txt`](verify/fresh_clone_run.txt)）。只有 PowerPoint 是選用，沒有時那幾個案例印 SKIP。
+- 必要依賴：`pymupdf python-pptx pillow lxml jsonschema playwright matplotlib pytest` 加 `python -m playwright install chromium`，另需 Node.js（逐步說明區塊的資料檢查）；少了 `jsonschema`、`playwright` 或 `node`，驗收控制會明確失敗（見 [`verify/fresh_clone_run.txt`](verify/fresh_clone_run.txt)）。PowerPoint 和 Google Chrome 是選用：沒有 PowerPoint 時那幾個案例印 SKIP，沒有 Chrome 時改用 Playwright 內附的瀏覽器。
 - PyMuPDF 是 AGPL-3.0（或商業授權）。
 - 更多限制與人工驗收清單：[`docs/DEVELOPER.md`](docs/DEVELOPER.md#限制)。
 
