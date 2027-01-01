@@ -86,6 +86,15 @@ status: live 2026-09-04 · owner: 使用者裁決（寬度缺陷診斷 `outputs/
 最窄寬度；實例正對照是作者網站的一個列表頁換回整句標題的版本（三個檢視寬度都量到寬 0、高 1,782 px），現行版三個
 寬度都是 0 個被擠。
 
+**手機寬度也量（2026-12-22）**：手機那一列用同一個函式 (`TEXT_SQUEEZE_FN`) 再量一次，先把收合的 `<details>` 打開、量完收回。
+手機上最常見的是多欄表格把長句子擠成一條直的；整頁沒有橫向捲動，所以原本的手機檢查看不到。嚴重度 WARN，只提醒：
+`phone_rows()` 把結果放在自己的欄位 (`text_squeeze`、`squeeze_status`、`squeeze_reasons`)，`status`、`reasons` 仍只講橫向捲動，
+因為 PersonalSite `check_narrow.py` 看到任何一條 `reasons` 就停；命令列 (`gate_paths`) 才把它併進 `status` 與 `reasons`，
+`width_status` 不動，所以 html-explainer 只回報、不擋。`squeeze_status` 為 None 表示這一頁沒有判（固定尺寸頁型、樣式檔沒載入、
+沒有 viewport 標籤、畫面上沒有 20 字以上的文字）。高度一個像素以內的文字（只給螢幕報讀器）不算。對照：`fixtures/known-bad-phone-squeeze.html`（量到 2 處，
+其中一處在收合區塊裡）、`fixtures/known-good-phone-squeeze.html`（同一張表改成每列一張小卡，0 處）。修法現成品：AssetVault
+`table-row-cards`。
+
 **區塊層級升格**：某個選擇器的「較窄靠左區塊」被人回報過一次後，把選擇器前綴寫進
 `block_fail_selectors`，該類發現從 WARN 變 FAIL。
 
@@ -120,24 +129,32 @@ python ~/.claude\tools\page-fill-gate\tests\test_fill_gate.py      # 每類正�
 
 **守的性質：** 頁面在手機上不能整頁橫向捲動。設定在 `page_classes.json` 的 `defect_page_overflow`：375x812、開啟觸控與行動裝置模擬 (mobile emulation)，量 `document.documentElement.scrollWidth - 375`，容許 1 px。
 
-**什麼時候跑：** 不帶 `--viewport` 的一般執行會在桌面視窗之後多量一次手機寬度（預設就開，不用另外要求）；帶了 `--viewport` 時要加 `--phone`；`--phone-only` 只量這一項，適合掃整個建置站；`--no-phone` 關掉。手機寬度只量這一項，不跑填滿與一致性檢查（「靠左的寬度上限」在手機上沒有意義）。
+**什麼時候跑：** 不帶 `--viewport` 的一般執行會在桌面視窗之後多量一次手機寬度（預設就開，不用另外要求）；帶了 `--viewport` 時要加 `--phone`；`--phone-only` 只量這一項，適合掃整個建置站；`--no-phone` 關掉。手機寬度只量兩項：整頁橫向捲動（本節），和文字欄被擠窄（見上面「手機寬度也量」），不跑填滿與一致性檢查（「靠左的寬度上限」在手機上沒有意義）。
 
 **判讀：**
 
 | 情況 | 結果 | 為什麼 |
 |---|---|---|
 | 整頁多出 1 px 以上 | 依 `severity`（目前 WARN），並列出撐寬的方塊（超出自己父層的那個，例如 `table 900px`）；找不到這種方塊時，列出文字跑出去的最內層方塊（例如 `text in div.err 434px`：不能斷行的長字串、網址、雜湊值） | 量得到的事實 |
+| 內容超出螢幕、但所在章節是 `content-visibility:auto` | 同上，文字改成「被切掉」並列出超出的方塊 | 這種章節會把超出的部分切掉：整頁不會變寬、也捲不過去，讀者就是看不到那一段 |
+| 平常剛好一個手機寬，打開收合區塊 (`<details>`) 才變寬 | 同上，文字開頭是 "once a folded <details> is opened," | 讀者會打開它；收著的內容不算進 `scrollWidth` |
 | 沒有 `<meta name="viewport">` | WARN，另列一項 | 手機會用桌面寬度排版再整頁縮小：不會橫向捲動，但字小到讀不了。這時的溢出數字沒有意義，不拿來判 |
 | 樣式表載不到（用 `file://` 開、資源寫成 `/_astro/...` 這種根目錄路徑） | WARN「量不了」，絕不給 PASS | 量到的是沒套樣式的頁面；請用本機 http 伺服器提供建置資料夾，傳網址進來 |
 | 固定尺寸類別（`canvas` 模式、`deck`、`deck-169`、`film-frame`、`film-page`） | PASS 並附註「不判」 | 1920 的畫布、投影片、影片畫格本來就不縮放 |
 
+**先攤開章節（2026-12-22）：** `content-visibility:auto` 的章節不論在不在畫面上都會切掉超出的內容，`scrollWidth` 永遠是 375，所以說明頁一條超出 406 px 的長網址原本量成 0。現在載完頁、等字型之前，先把這種章節改成一般排版再量（`REVEAL_JS`），量完再放回去讀一次，分辨是「整頁可以橫向捲動」還是「被切掉」。只動 `auto`；作者故意藏起來的（`hidden="until-found"`）不動。改完後實測：PersonalSite 兩個站 56＋495 頁結果不變；本機 25 個用到這種章節的頁面找出 6 頁文字被切掉（16～249 px），都是 2026-12-08 之前產生的。
+
+**收合區塊也打開量（2026-12-22）：** 整頁沒有變寬時，再把收合的 `<details>` 打開量一次，量完收回，取最寬的那次（`UNFOLD_JS`；文字擠窄也用同一個流程）。同一組 `name=` 的區塊讀者一次只能打開一個，所以輪流開、不會同時開；每次打開後先等 `toggle` 事件的程式跑完、版面重排完再量；頁面自己的程式又把某一塊收回時，那一塊再單獨打開量一次。這一步失敗時保留第一次的寬度，但那一列是 WARN，`reasons` 和 `folded_error` 寫明收合區塊沒量到：只量到一半的頁不算通過。**不涵蓋：** 有 `name=` 的區塊裡面又包著收合區塊時，外層可能在量的當下被同組的另一塊收回，內層就沒量到（2026-12-22 審查指出，一個課程筆記站沒有這種頁）。一個課程筆記站有兩頁打開答案才變寬（375 → 521、380 px）；PersonalSite 500 頁沒有這種情形。
+
 **等字型（2026-11-30）：** 頁面載完後先等瀏覽器回報網頁字型都載好（`document.fonts.ready`，`settle()`）才量，取代原本固定等 150 ms。在 `load` 之後才套上的字型會把備用字型換成寬度不同的字，固定等待在機器忙的時候會輸：8 頁同時量時，兩頁量成多 10 px。`tests/test_fill_gate.py` 有一頁在 `load` 後才套用、晚 0.6 秒送達的字型，新版必須量到約 426 px，舊的固定等待量到 0 px，兩個數字都印出來。填滿檢查原本的固定 300 ms 也先等字型。
+
+**樣式表沒送到就不判寬度（2026-12-22）：** 樣式表的連線中斷或伺服器回錯誤碼時，Chromium 仍會留下一個樣式表物件，頁面少了樣式就讀出別的寬度（PersonalSite 12-02、12-15 兩次誤報成「超寬 10 px」）。`watch_sheets` 改聽瀏覽器的網路事件，這種頁面回報「量不到」（`measurable: false`、WARN），不給寬度。`@import` 進來的（程式讀得到規則時；`file://` 頁面讀不到）、轉址後才失敗的、先標成列印用或預先載入、等載完才啟用的也算；別種螢幕寬度專用的樣式表沒到也算（寧可多量一次）；只給列印用的和備用 (alternate) 的樣式表不影響手機畫面，不算；同一個網址後來載到了就不算。固定尺寸的頁面類別本來就不判手機寬度，照舊。呼叫端可以把 `measurable: false` 的頁面重量一次；已經量到寬度的頁面不重量。本工具自己擋下的外部網址（例如網路字型的樣式表）不算。
 
 **同時量幾頁：** `phone_rows(..., workers=N)` 在同一個瀏覽器情境 (context) 裡一次載入 N 頁，回傳順序和輸入相同；預設 1，一次一頁。PersonalSite 的 check_narrow 傳 8（381 頁從約 164 秒降到約 27 秒；8 頁以上不再變快）。測試確認 `workers=3` 與 `workers=1` 的每一列相同。提案與量測：`~/.claude\outputs\page-fill-gate-speed-20261130\`。
 
 **量法的坑：** 一定要減裝置寬度 375，**不能**減 `innerWidth`。行動裝置模擬下內容一溢出，版面視窗就跟著變寬（實測 375 → 917），用 `innerWidth` 減永遠是 0。Chromium 對 `file://` 載不到的樣式表仍會留一個 sheet 物件，所以「載不到」是由 Python 檢查檔案是否存在，不靠 `link.sheet`。
 
-**對照（每次量手機寬度都先跑，讀錯數值就整次無效）：** `fixtures/known-bad-page-overflow.html`（未包框的 900 px 表格，必須多出 300 px 以上，且撐寬的方塊必須是 `table`；實測 +542 px）、`fixtures/known-good-page-overflow.html`（同一張表包進 `overflow-x:auto` 的框，必須 0 px；實測 0）、`fixtures/known-bad-text-overflow.html`（80 字元的雜湊值，必須溢出並被指為 `text in p.hash`；實測 +356 px）、`fixtures/known-bad-no-viewport-meta.html`（必須回報沒有 viewport 標籤）、`fixtures/known-bad-unloaded-sheet.html`（必須回報樣式表載不到）。`tests/test_fill_gate.py` 另有 `phone_verdict` 的分支表（兩種嚴重度 × 七種情況，含容許值邊界）。
+**對照（每次量手機寬度都先跑，讀錯數值就整次無效）：** `fixtures/known-bad-page-overflow.html`（未包框的 900 px 表格，必須多出 300 px 以上，且撐寬的方塊必須是 `table`；實測 +542 px）、`fixtures/known-good-page-overflow.html`（同一張表包進 `overflow-x:auto` 的框，必須 0 px；實測 0）、`fixtures/known-bad-text-overflow.html`（80 字元的雜湊值，必須溢出並被指為 `text in p.hash`；實測 +356 px）、`fixtures/known-bad-skipped-overflow.html`（`content-visibility:auto` 章節裡一條不能斷行的網址，攤開後必須多出 300 px 以上、放回去必須讀成沒有超出，並指出是 `a`；實測 +553 px／0）、`fixtures/known-good-skipped-overflow.html`（同一條網址可以換行，旁邊放一張 `hidden="until-found"` 的 900 px 表格，必須 0 px）、`fixtures/known-bad-folded-overflow.html`（900 px 表格放在收合的 `<details>` 裡：收著時整頁 375 px，打開後必須多出 300 px 以上並指出是 `table`；2026-12-22 加，筆記站兩頁打開答案後才撐寬）、`fixtures/known-bad-no-viewport-meta.html`（必須回報沒有 viewport 標籤）、`fixtures/known-bad-unloaded-sheet.html`（必須回報樣式表載不到）。`tests/test_fill_gate.py` 另有 `phone_verdict` 的分支表（兩種嚴重度 × 七種情況，含容許值邊界）。
 
 **誰在用：** PersonalSite 的 `scripts/check_narrow.py` 用本機伺服器提供 `site/dist`，把每一頁交給 `fill_gate.phone_rows` 量，並加網站自己的對照（真實文章頁＋網站 CSS 的 `.table-scroll`）；網站那邊任何手機發現都擋 verify（專案層可以比共用層嚴）。全機普查的腳本與結果在 `~/.claude\outputs\fill-gate-narrow-viewport-20261115\`。
 

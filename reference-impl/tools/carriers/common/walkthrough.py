@@ -16,8 +16,12 @@ Carriers register no plug-ins: data whose `requires` names a plug-in is refused 
 import json
 import shutil
 import subprocess
+import sys
 from collections import deque
 from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[3] / "hooks" / "_lib"))
+import page_browser  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 VENDOR = HERE / "vendor" / "step-player"
@@ -234,7 +238,7 @@ def snapshots(items, lang, png=False):
     from playwright.sync_api import sync_playwright
     out = {}
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = page_browser.launch(pw)
         page = browser.new_page(viewport={"width": 1000, "height": 800}, device_scale_factor=2)
         try:
             for key, block, base_dir in items:

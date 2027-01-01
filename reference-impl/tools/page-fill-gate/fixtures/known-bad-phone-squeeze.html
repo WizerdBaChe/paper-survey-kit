@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant" data-page-class="document-short">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone squeeze control: crushed table</title>
+<!-- Control for defect_squeezed_text_block at phone width (2026-12-22): a five-column table on a 375 px screen crushes its long cell to under 4 em, once in the open and
+     once inside a folded <details>: exactly 2 squeezed, and the page does not overflow (the table scrolls in its own box). -->
+<style>
+  body { margin: 0; font: 16px/1.6 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #999; padding: 4px 8px; text-align: left; vertical-align: top; }
+  td:not(:nth-child(4)) { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>手機寬度對照：被擠窄的表格</h1>
+  <p>同一張五欄的表格，手機上每欄只分到幾個字寬，長句子變成一條直的。</p>
+  <div class="scroll"><table><thead><tr><th>元件</th><th>用途</th><th>電壓</th><th>說明</th><th>來源</th></tr></thead><tbody><tr><td>RMQW</td><td>只發綠光</td><td>2.4 V</td><td>綠光元件的效率只有藍光的三分之一，原因是銦含量高時晶格不合</td><td>第三章第二節</td></tr><tr><td>SQW</td><td>發藍光</td><td>2.8 V</td><td>效率最高</td><td>第三章第二節</td></tr></tbody></table></div>
+  <details><summary>收起來的表格</summary>
+  <div class="scroll"><table><thead><tr><th>元件</th><th>用途</th><th>電壓</th><th>說明</th><th>來源</th></tr></thead><tbody><tr><td>RMQW</td><td>只發綠光</td><td>2.4 V</td><td>綠光元件的效率只有藍光的三分之一，原因是銦含量高時晶格不合</td><td>第三章第二節</td></tr></tbody></table></div></details>
+</main>
+</body>
+</html>

@@ -190,21 +190,40 @@
     while (pins.children.length > 4) pins.removeChild(pins.firstChild);   /* the oldest drops */
     hideCard();
   }
-  /* s = "#id" or "file.html#id" or "file.html". Same page: smooth jump + Backspace pill. Other page: navigate. */
+  /* SH-28: a jump and its return land at once, without a scroll animation. Chapters off screen have an estimated height
+     until they are laid out (SH-12); an animation fixes its end point before that and then stops far from the target.
+     For the same reason a place to return to is a chapter plus its distance from the top of the window, never a bare
+     scrollY: chapters above it may get their real height during the jump, which moves every absolute position. */
+  function here(){
+    var secs = document.querySelectorAll('main section.ch'), p = {el:null, top:0, y:window.scrollY}, i, r;
+    for (i = 0; i < secs.length; i++){
+      r = secs[i].getBoundingClientRect();
+      if (r.top > 1) break;
+      if (r.height) { p.el = secs[i]; p.top = r.top; }
+    }
+    return p;
+  }
+  function restorePlace(p, frames){
+    if (p.el && p.el.isConnected) window.scrollBy({top:p.el.getBoundingClientRect().top - p.top, behavior:'instant'});
+    else window.scrollTo({top:p.y, behavior:'instant'});
+    /* a chapter that changes its height in the frame of the scroll itself is corrected in the next one */
+    if (frames) requestAnimationFrame(function(){ restorePlace(p, frames - 1); });
+  }
+  /* s = "#id" or "file.html#id" or "file.html". Same page: jump + Backspace pill. Other page: navigate. */
   function jumpTo(s){
     if (!s) return;
     var i = s.indexOf('#'), file = i < 0 ? s : s.slice(0, i), id = i < 0 ? '' : s.slice(i + 1);
     if (file && file !== CUR){ location.href = s; return; }
     var el = id ? document.getElementById(id) : null; if (!el) return;
-    backStack.push(window.scrollY); pill.style.display = 'block'; hideCard();
-    el.scrollIntoView({behavior:'smooth', block:'start'});
+    backStack.push(here()); pill.style.display = 'block'; hideCard();
+    el.scrollIntoView({behavior:'instant', block:'start'});
   }
-  function goBack(){ if (!backStack.length) return; var y = backStack.pop(); if (!backStack.length) pill.style.display='none'; window.scrollTo({top:y, behavior:'smooth'}); }
+  function goBack(){ if (!backStack.length) return; var p = backStack.pop(); if (!backStack.length) pill.style.display='none'; restorePlace(p, 2); }
   /* a click on an ordinary link that stays on this page: the browser does the scrolling, we only remember where we were */
   function noteSamePage(a){
     var k = keyOf(a); if (!k) return;
     var i = k.indexOf('#'); if (k.slice(0, i) !== CUR || !document.getElementById(k.slice(i + 1))) return;
-    backStack.push(window.scrollY); pill.style.display = 'block';
+    backStack.push(here()); pill.style.display = 'block';
   }
   document.addEventListener('mouseover', function(e){
     if (!HAS_READER) return;

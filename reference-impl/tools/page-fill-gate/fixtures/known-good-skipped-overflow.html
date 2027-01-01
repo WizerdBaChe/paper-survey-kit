@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant" data-page-class="document-short">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone control: wrapped URL inside a skipped section</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.6; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+  section { content-visibility: auto; contain-intrinsic-size: auto 1500px; }
+  ol a { overflow-wrap: anywhere; }
+  table { width: 900px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>手機寬度對照：會換行的長網址</h1>
+  <section><h2>第一章</h2><p>章節用 content-visibility:auto：不在畫面上就不排版，超出章節邊緣的內容會被切掉，不會讓整頁變寬。</p></section>
+  <section><h2>參考資料</h2>
+    <ol><li><a href="https://example.org/">https://example.org/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855e3b0c44298fc1c14</a></li></ol>
+    <p>同一條網址，加了換行規則就放得下，閘門必須放行。</p></section>
+  <div hidden="until-found"><table><tr><td>作者故意藏起來的 900 px 表格</td><td>閘門不可以把它攤開來量</td></tr></table></div>
+</main>
+</body>
+</html>

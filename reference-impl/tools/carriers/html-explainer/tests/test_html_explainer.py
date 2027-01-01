@@ -11,6 +11,7 @@ printed for the good file and for the broken one, so the asserted value is seen 
   d. a content section deleted      -> structure False
   e. left-anchored painted blocks   -> fill_gate False
   f. a capped <main> column         -> main_fill False (fill_gate is blind to it on this shell; printed, not asserted)
+  g. a reference URL that cannot wrap -> fill_gate False at the phone width (the same page with the carrier's rule passes)
 
 explainer/2 `code` block (v11): CodeBlockLiteralTest (positive: the awkward literal survives byte for byte after
 HTML-unescape; negative control: the same assertion fails on a mutant renderer that applies inline markup, and
@@ -27,18 +28,21 @@ import shutil
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import cast
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 CARRIER = HERE.parent
 ROOT = CARRIER.parent
 SAMPLE = ROOT / "samples" / "sample.explainer.json"
-SCHEMA = ROOT / "schema" / "explainer-3.schema.json"      # the golden sample is explainer/3 (exercises `code`, `walkthrough`)
+SCHEMA = ROOT / "schema" / "explainer-5.schema.json"      # the golden sample is explainer/5 (exercises `code`, `walkthrough`, a key phrase)
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "hooks" / "_lib"))
 import roots as hkroots  # noqa: E402
+import page_browser  # noqa: E402
 
 
 def _load(name):
@@ -112,10 +116,25 @@ class FillGateRowSeverityTest(unittest.TestCase):
                  "width warn (control e class)": self.row("WARN", "WARN"),
                  "advisory-downgraded consistency FAIL": self.row("WARN", cons=["advisory viewport — FAIL downgraded"]),
                  "consistency stage crashed": self.row("WARN", cons=["consistency not computed: boom"]),
+                 "phone row: content past a 375 px screen": {**self.row("WARN", "WARN"), "kind": "phone", "overflow_px": 68},
                  "row without width_status, WARN": {"status": "WARN"}}
         for name, r in cases.items():
             with self.subTest(name):
                 self.assertTrue(gates_mod._blocks(r), name)
+
+    def test_missing_phone_row_fails(self):
+        """A fill_gate that measured no phone width proves nothing about it: the build fails and says so."""
+        desk = {**self.row(), "control": None, "viewport": "1920x1080", "reach": 0.9, "class": "prose"}
+        phone = {**self.row(), "control": None, "viewport": "375x812", "kind": "phone", "overflow_px": 0, "class": "prose"}
+
+        def verdict(rows):
+            done = mock.Mock(returncode=0, stdout=json.dumps(rows), stderr="")
+            with mock.patch.object(gates_mod.subprocess, "run", return_value=done):
+                return gates_mod._fill_gate(Path("page.html"))
+        self.assertTrue(verdict([desk, phone])[0], "known good: the same rows with a phone row pass")
+        ok, why = verdict([desk])[:2]
+        self.assertFalse(ok)
+        self.assertIn("no phone-width row", why)
 
     def test_row_without_width_status_pass(self):
         self.assertFalse(gates_mod._blocks({"status": "PASS"}))
@@ -253,7 +272,8 @@ class HtmlExplainerTest(unittest.TestCase):
                  "prose-doc-layer": ("style", "html-css", "prose-doc-layer"),
                  "copy-feedback-button": ("ui-component", "vanilla-js", "copy-feedback-button"),
                  "article-look": ("style", "html-css", "article-look"),
-                 "odometer-counter": ("ui-component", "vanilla-js", "odometer-counter")}
+                 "odometer-counter": ("ui-component", "vanilla-js", "odometer-counter"),
+                 "highlighter-stroke": ("ui-appearance", "html-css", "highlighter-stroke")}
         article = self.tmp / "article-vendor.html"
         render_mod.render(self.content, SAMPLE.parent, article, look="article", ground="xuan")
         article_text = article.read_text(encoding="utf-8")
@@ -273,6 +293,7 @@ class HtmlExplainerTest(unittest.TestCase):
                 page = article_text if asset == "article-look" else self.text
                 self.assertIn(raw.decode("utf-8").replace("\r\n", "\n"), page, f"{name}: not inlined verbatim")
         self.assertEqual(sorted(seen), ["copy-feedback-button.css", "copy-feedback-button.js",
+                                        "highlighter-stroke.css", "highlighter-stroke.js",
                                         "odometer-counter.css", "odometer-counter.js",
                                         "prose-doc-layer.css", "site.css", "site.js", "theme.css"])
 
@@ -392,6 +413,25 @@ class HtmlExplainerTest(unittest.TestCase):
               f"\n  [control e] capped fill_gate={res['fill_gate'][0]} ({res['fill_gate'][1][:200]})")
         self.assertTrue(good["fill_gate"][0])
         self.assertFalse(res["fill_gate"][0], "the fill gate accepted left-anchored 560px painted blocks")
+
+    def test_control_g_unwrapped_url_fails_at_phone_width(self):
+        """The 2026-12-08 page: a bare reference URL ran past a 375 px screen and only a person saw it. The refs section is
+        content-visibility:auto, which clips the overflow, so the document's own width reads 375 either way."""
+        rule = "ol.refs a{overflow-wrap:anywhere;}"
+        self.assertEqual(self.text.count(rule), 1)
+        url = "https://example.org/" + "e3b0c44298fc1c149afbf4c8996fb924" * 2
+        with_url = re.compile(r'(<ol class="refs"[^>]*>)')
+
+        def add(t):
+            return with_url.sub(lambda m: m.group(1) + f'<li><a href="{url}">{url}</a></li>', t, count=1)
+        pages = [self._broken("g-wrapped", add), self._broken("g-unwrapped", lambda t: add(t).replace(rule, ""))]
+        with ThreadPoolExecutor(2) as ex:
+            good, bad = ex.map(gates_mod._fill_gate, pages)
+        print(f"\n  [control g] wrapped fill_gate={good[0]} ({good[1]})\n  [control g] unwrapped fill_gate={bad[0]} ({bad[1][:260]})")
+        self.assertTrue(good[0], good[1])
+        self.assertIn("overflow=0px", good[1])
+        self.assertFalse(bad[0], "the gate accepted a page whose reference URL is cut off on a phone")
+        self.assertIn("375x812m", bad[1])
 
     def test_control_f_capped_main_fails_main_fill(self):
         good, res = self._gate_pair("f-main", "main{max-width:640px;margin-right:auto}")
@@ -829,7 +869,7 @@ class NoTermStoreReaderTest(unittest.TestCase):
         self.assertIn("lexq.py is not installed", notes[0])
 
     def test_control_ref_row_is_an_error(self):
-        _, errors, notes = self._resolve(self.ROWS + [{"id": "cb", "term": "碼簿", "ref": "site:ntu#codebook"}])
+        _, errors, notes = self._resolve(self.ROWS + [{"id": "cb", "term": "碼簿", "ref": "site:course#codebook"}])
         self.assertEqual(len(errors), 1)
         self.assertIn("a `ref` row cannot be resolved", errors[0])
         self.assertEqual(notes, [])
@@ -866,7 +906,7 @@ class TableColumnFloorTest(unittest.TestCase):
                    "meta": {"title": "t", "date": "2026-12-22", "audience": "audience", "lang": "zh-TW", "purpose": "p"},
                    "glossary": [], "refs": [], "sections": [{"id": "s", "heading": "h", "summary": "s", "blocks": tables}]}
         with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
-            browser = pw.chromium.launch()
+            browser = page_browser.launch(pw)
             try:
                 for look, ground in (("plain", None), ("article", "xuan")):
                     out = Path(d) / f"{look}.html"
@@ -1054,7 +1094,7 @@ class LookTest(unittest.TestCase):
         rail = """() => getComputedStyle(document.getElementById('rail')).display + ' ' +
                    (document.querySelector('#railbody .rx') ? 'takeaways' : 'empty')"""
         with sync_playwright() as pw:
-            br = pw.chromium.launch()
+            br = page_browser.launch(pw)
             pg = br.new_page(viewport={"width": 1707, "height": 830})
             got = {}
             for name, path, js in (("xuan", self.tmp / "xuan.html", lefts), ("no-measure", no_center, lefts),

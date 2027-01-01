@@ -1,8 +1,9 @@
-"""Load and validate an explainer/1..4 content file (explainer/4 glossary `ref` is resolved by common/termref.py).
+"""Load and validate an explainer/1..5 content file (explainer/4 glossary `ref` is resolved by common/termref.py).
 
 validate() runs the JSON Schema of the file's declared version (SCHEMAS: schema/explainer-1.schema.json,
 schema/explainer-2.schema.json) and then the checks a schema cannot express:
   * unique ids;
+  * [[m:words]] (key phrase) needs explainer/5, is closed, and holds plain words only;
   * every string leaf of the content is walked: in a MARKUP field every [[g:]] / [[r:]] / [[s:]]
     marker resolves and no marker sits inside **bold** (the grammar cannot render it); a PLAIN field
     (PLAIN_FIELDS, rendered as literal text by every carrier) carries no markup at all — so the
@@ -31,18 +32,20 @@ ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS = {"explainer/1": ROOT / "schema" / "explainer-1.schema.json",
            "explainer/2": ROOT / "schema" / "explainer-2.schema.json",
            "explainer/3": ROOT / "schema" / "explainer-3.schema.json",
-           "explainer/4": ROOT / "schema" / "explainer-4.schema.json"}
+           "explainer/4": ROOT / "schema" / "explainer-4.schema.json",
+           "explainer/5": ROOT / "schema" / "explainer-5.schema.json"}
+NO_MARK = {"explainer/1", "explainer/2", "explainer/3", "explainer/4"}   # schemas older than [[m:words]]
 FIGURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif")   # the intersection of what html and pptx carriers embed
 HREF_OK = re.compile(r"^(https?://|file:///|#|[^:]*$)", re.I)
 # fields every carrier renders as literal text (no **bold**, no markers)
 PLAIN_FIELDS = {("glossary", "term"), ("glossary", "en"), ("refs", "label"), ("refs", "href"),
                 ("meta", "author"), ("meta", "lang"), ("meta", "date"), ("meta", "audience"),
-                ("metrics", "value"), ("metrics", "unit"), ("code", "lang")}
+                ("metrics", "value"), ("metrics", "unit"), ("code", "lang"), ("walkthrough", "alt")}
 # fields shown verbatim by every carrier: inline markup is never applied to them and never checked in them
 LITERAL_FIELDS = {("code", "text")}
 # keys whose strings are identifiers / enums / paths, never text
 NON_TEXT_KEYS = {"schema", "id", "type", "kind", "src", "ref"}   # ref: explainer/4 glossary CiteKey
-_ANY_MARKUP = re.compile(r"\*\*|\[\[[grs]:")
+_ANY_MARKUP = re.compile(r"\*\*|\[\[[grsm]:")
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 
 
@@ -120,8 +123,9 @@ def validate(content, base_dir=None):
             if ref not in known[kind]:
                 errors.append(f"inline: {where}: [[{kind}:{ref}]] has no {kind}-entry")
         for m in _BOLD.finditer(text):
-            if inline.markers(m.group(1)):
+            if inline.markers(m.group(1)) or "[[m:" in m.group(1):
                 errors.append(f"inline: {where}: a [[..]] marker inside **bold** cannot be rendered; move it outside the bold")
+        errors += _mark_errors(where, text, schema_id)
     for r in content.get("refs", []):
         if r.get("href") and not HREF_OK.match(r["href"]):
             errors.append(f"refs[{r['id']}].href: scheme not allowed ({r['href'][:40]!r}); use http(s)://, file:/// or a relative path")
@@ -145,6 +149,24 @@ def validate(content, base_dir=None):
     if dup:
         errors.append(f"ids: duplicate walkthrough ids {dup}")
     return errors
+
+
+def _mark_errors(where, text, schema_id):
+    opened = text.count("[[m:")
+    if not opened:
+        return []
+    if schema_id in NO_MARK:
+        return [f"inline: {where}: [[m:words]] needs \"schema\": \"explainer/5\" (this file declares {schema_id})"]
+    out = []
+    words = inline.marks(text)
+    if len(words) != opened and not any("[[m:" in b.group(1) for b in _BOLD.finditer(text)):
+        out.append(f"inline: {where}: a [[m: is empty, nested, broken over two lines or never closed; write [[m:words]]")
+    for w in words:
+        if not w.strip() or _ANY_MARKUP.search(w):
+            out.append(f"inline: {where}: [[m:{w[:30]}]] must hold plain words: no **bold**, no [[..]] marker")
+        elif w.count("[") != w.count("]"):
+            out.append(f"inline: {where}: [[m:{w[:30]}]] ends inside a bracket pair; a mark closes at the first ]], so reword it or leave the bracket out")
+    return out
 
 
 def _figure_errors(where, src, base_dir, suffixes=FIGURE_SUFFIXES):

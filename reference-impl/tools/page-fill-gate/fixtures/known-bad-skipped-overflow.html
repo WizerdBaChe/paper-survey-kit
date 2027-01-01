@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant" data-page-class="document-short">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone control: overflow inside a skipped section</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.6; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+  section { content-visibility: auto; contain-intrinsic-size: auto 1500px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>手機寬度對照：被切掉的長網址</h1>
+  <section><h2>第一章</h2><p>章節用 content-visibility:auto：不在畫面上就不排版，超出章節邊緣的內容會被切掉，不會讓整頁變寬。</p></section>
+  <section><h2>參考資料</h2>
+    <ol><li><a href="https://example.org/">https://example.org/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855e3b0c44298fc1c14</a></li></ol>
+    <p>網址沒有可以斷行的位置，在手機上右邊被切掉。文件寬度仍然讀成 375 px，閘門必須先把章節攤開才量得到。</p></section>
+</main>
+</body>
+</html>

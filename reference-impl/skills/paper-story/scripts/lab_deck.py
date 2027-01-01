@@ -1590,13 +1590,14 @@ def com_layout(pres):
 def _with_deck(path: Path, fn):
     """Open `path` in PowerPoint, return fn(pres); fn must return plain Python values, never COM objects.
     PowerPoint is a single-instance COM server: Dispatch ATTACHES to the user's running session. Quit() then closed the
-    user's own open decks (2026-09-14: lab-deck.pptx was open for hand-tuning). Quit only an instance this call started.
+    user's own open decks (2026-09-14: lab-deck.pptx was open for hand-tuning), so pptx_render.end() decides.
     Every COM reference stays local and is dropped before/after Quit: a proxy still held by the caller keeps the quitting
     process alive, the next Dispatch attaches to it, and Open returns a disconnected object (2026-09-14: selftest crashed
     on its second L10 case with AttributeError Open.Slides, RPC_E_DISCONNECTED on Quit)."""
     import win32com.client
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "pptx-render"))
+    import pptx_render
     app = win32com.client.Dispatch("PowerPoint.Application")
-    ours = app.Presentations.Count == 0
     pres = app.Presentations.Open(str(path.resolve()), WithWindow=False)
     try:
         try:
@@ -1610,8 +1611,7 @@ def _with_deck(path: Path, fn):
         except AttributeError:
             pass
         pres = None
-        if ours and app.Presentations.Count == 0:
-            app.Quit()
+        pptx_render.end(app)
         app = None
 
 

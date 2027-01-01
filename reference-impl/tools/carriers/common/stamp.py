@@ -107,6 +107,17 @@ class StampUnreadable(Exception):
     pass
 
 
+def _parse(text, where):
+    """The stamp object in `text`. Anything else, JSON that is not an object included, is a broken stamp."""
+    try:
+        stamp = json.loads(text)
+    except (TypeError, ValueError) as e:
+        raise StampUnreadable(f"{where} is not valid JSON: {e}") from e
+    if not isinstance(stamp, dict):
+        raise StampUnreadable(f"{where} is JSON but not an object ({type(stamp).__name__})")
+    return stamp
+
+
 def read(out_path):
     """-> (stamp dict or None, recomputed body sha or None). Raises StampUnreadable when a stamp is present but broken."""
     out_path = Path(out_path)
@@ -116,20 +127,14 @@ def read(out_path):
         m = HTML_META.search(text)
         if not m or not m.group(1):
             return None, None
-        try:
-            stamp = json.loads(html.unescape(m.group(1)))
-        except ValueError as e:
-            raise StampUnreadable(f"stamp meta is not valid JSON: {e}") from e
+        stamp = _parse(html.unescape(m.group(1)), "stamp meta")
         return stamp, _html_body_sha(text, stamp)
     if suf == ".pptx":
         from pptx import Presentation
         cp = Presentation(str(out_path)).core_properties
         if cp.content_status != PPTX_STATUS:
             return None, None
-        try:
-            stamp = json.loads(cp.comments)
-        except (TypeError, ValueError) as e:
-            raise StampUnreadable(f"stamp in core property 'comments' is not valid JSON: {e}") from e
+        stamp = _parse(cp.comments, "stamp in core property 'comments'")
         stamp.update(content_sha256=cp.identifier, body_sha256=cp.category)
         return stamp, _pptx_body_sha(out_path.read_bytes(), stamp)
     return None, None

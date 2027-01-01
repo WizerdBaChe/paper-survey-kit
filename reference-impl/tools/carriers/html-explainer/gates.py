@@ -25,6 +25,9 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parents[3] / "hooks" / "_lib"))
+import page_browser  # noqa: E402
+
 FILL_GATE = Path(__file__).resolve().parents[2] / "page-fill-gate" / "fill_gate.py"
 
 _LOAD_ATTRS = ("src", "srcset", "data", "poster")
@@ -204,7 +207,7 @@ def _walkthrough(path):
     from playwright.sync_api import sync_playwright
     bad, seen = [], []
     with sync_playwright() as pw:
-        br = pw.chromium.launch()
+        br = page_browser.launch(pw)
         try:
             for js in (True, False):
                 ctx = br.new_context(java_script_enabled=js, viewport={"width": 1280, "height": 900})
@@ -281,7 +284,12 @@ def _fill_gate(path):
     # control e). A consistency-only WARN is the gate saying it could not rule; it goes into the report.
     bad = [r for r in target if _blocks(r)]
     warned = [r for r in target if r.get("status") == "WARN" and not _blocks(r)]
-    summary = ", ".join(f"{r['viewport']} reach={r['reach']:.0%}" for r in target)
+    # the phone row (kind "phone", v27) measures sideways overflow, not fill: a finding there is a width WARN and blocks;
+    # squeezed text at that width is a WARN with width_status PASS: reported, not blocking
+    summary = ", ".join(f"{r['viewport']} overflow={r.get('overflow_px')}px" if r.get("kind") == "phone"
+                        else f"{r['viewport']} reach={r['reach']:.0%}" for r in target)
+    if not any(r.get("kind") == "phone" for r in target):
+        return False, "fill_gate returned no phone-width row (the page was not measured at phone width) - UNDET"
     if p.returncode != 0 or bad:
         why = "; ".join(f"{r['viewport']} {r['status']}: {'; '.join(r.get('reasons', []))}" for r in bad) or f"exit {p.returncode}"
         return False, why
@@ -321,7 +329,7 @@ def _main_fill(path):
     rows = []
     with sync_playwright() as pw:
         try:
-            browser = pw.chromium.launch()
+            browser = page_browser.launch(pw)
         except Exception as e:
             return False, f"instrument unavailable (chromium: {str(e)[:80]}) - UNDET, main column not measured"
         for w, h in views:
@@ -449,7 +457,7 @@ def _structure(path):
         problems.append(f"section.ch with unknown data-kind: {stray}")
 
     # only the inline-markup grammar counts; a literal "[[" (bash, wiki links) in prose is legitimate
-    left = list(re.finditer(r"\[\[[grs]:", raw))
+    left = list(re.finditer(r"\[\[[grsm]:", raw))
     if left:
         i = left[0].start()
         problems.append(f"{len(left)} unresolved '[[' marker(s) left, first: {raw[i:i + 30]!r}")

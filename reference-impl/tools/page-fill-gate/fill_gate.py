@@ -90,10 +90,17 @@ at 375 px while every desktop viewport passed. Registry row `defect_page_overflo
 with touch + mobile emulation, `scrollWidth - 375` (never innerWidth: emulation widens the layout viewport to fit an
 overflowing page), tolerance 1 px, severity from the row. DETERMINABLE: the overflow and the box sticking out past its
 parent. Declined, reported as WARN, never PASS: a page without a viewport tag (laid out at desktop width and shrunk:
-a different defect) and a page whose linked stylesheet is missing (file:// with root-absolute hrefs). Fixed-size
-classes are exempt. A long unbreakable string has no box of its own, so when no box sticks out the innermost box
-whose content spills is named "text in <sel>". Runs with the default viewports, `--phone`, or alone with `--phone-only`; five controls
-(PHONE_CONTROLS) asserted on values. Library: `phone_rows(browser, targets, reg)`; rows carry kind="phone".
+a different defect) and a page whose linked stylesheet is missing (file:// with root-absolute hrefs) or whose linked or imported one
+failed to arrive (a reset connection, an HTTP error: Chromium keeps a sheet object for it, so only the network events tell).
+Such a row carries measurable=False and no widths; a caller may measure that page again, never one that has a width. Known
+residue: a lost sheet for another screen width counts too (asking again is the cheap error); a print sheet or a
+preload that a script switches on through addEventListener is not seen as a sheet of this view. Fixed-size classes are exempt. A long unbreakable string has no box of its own, so when no box sticks out the innermost box
+whose content spills is named "text in <sel>". Runs with the default viewports, `--phone`, or alone with `--phone-only`; ten controls
+(PHONE_CONTROLS) asserted on values. The row also runs the squeezed-text check (2026-12-22, a table column a few characters
+wide), in its own keys: see phone_squeeze_verdict. Library: `phone_rows(browser, targets, reg)`; rows carry kind="phone".
+A `content-visibility:auto` section clips what sticks out of it, on screen or not, so scrollWidth reads 375 while text is
+cut off (2026-12-22: an html-explainer page with an unwrapped URL 406 px too wide read 0). REVEAL_JS lays those sections
+out as visible before the widths are read; the row says whether the page scrolls or cuts the text off.
 
 Library use: `from fill_gate import gate_paths; rows = gate_paths([...])`; each row also carries
 `sibling_drift` (C2 block) and `duplicate_rules` (S3 block, None at the viewports where it is not computed).
@@ -118,6 +125,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 # scope guard; AP-74). No fallback: a gate that cannot load it stops rather than guess.
 sys.path.insert(0, str(HERE.parents[1] / "hooks" / "_lib"))
 from hosts import LOCAL_HOSTS, is_local_host  # noqa: E402
+import page_browser  # noqa: E402
 REGISTRY_PATH = HERE / "page_classes.json"
 FORK_MAX_RULES = 5000           # S3 compares at most this many style rules (the rest are reported as not checked)
 FORK_POSTING_CAP = 150          # a declaration used by more rules than this is boilerplate and is left out of S3
@@ -150,14 +158,105 @@ ALL_CONTROLS = {**CONTROLS, **CONSISTENCY_CONTROLS, **SQUEEZE_CONTROLS, **TEXT_S
 # overflow VALUE (bad > phone_control_min_px, good <= tolerance), not on the label (phone_control_problems).
 PHONE_CONTROLS = {"known-bad-page-overflow.html": "phone-bad", "known-good-page-overflow.html": "phone-good",
                   "known-bad-no-viewport-meta.html": "phone-no-meta", "known-bad-unloaded-sheet.html": "phone-unloaded",
-                  "known-bad-text-overflow.html": "phone-text"}
+                  "known-bad-text-overflow.html": "phone-text",
+                  "known-bad-skipped-overflow.html": "phone-skipped-bad",
+                  "known-good-skipped-overflow.html": "phone-skipped-good",
+                  "known-bad-folded-overflow.html": "phone-folded-bad",
+                  "known-bad-phone-squeeze.html": "phone-squeeze-bad", "known-good-phone-squeeze.html": "phone-squeeze-good"}
+# content-visibility:auto applies paint containment: overflow is clipped at the element's edge and never reaches the
+# document's scrollWidth, whether or not the element is on screen. Run after `load` and before the fonts settle (a skipped
+# section has not asked for its fonts yet). Only `auto` is touched: `hidden` (hidden="until-found") is hidden on purpose.
+REVEAL_JS = """() => {
+  const seen = window.__fillGateRevealed = [];
+  for (const el of document.querySelectorAll('*')) {
+    if (getComputedStyle(el).contentVisibility !== 'auto') continue;
+    seen.push([el, el.style.getPropertyValue('content-visibility'), el.style.getPropertyPriority('content-visibility')]);
+    el.style.setProperty('content-visibility', 'visible', 'important');
+  }
+  return seen.length;
+}"""
+
+# ---- squeezed text block (2026-12-16): a paragraph crushed into a column a few characters wide ----
+# A grid or flex row whose text cell has no lower bound gives way to a long sibling: a list page set a one-sentence
+# heading beside its lede and the lede became one character wide and ~1,700 px tall, while every other check PASSed.
+# Whole document, every viewport. Only an element whose OWN text (its direct text nodes) has >= minChars non-space
+# characters counts as a block; its width is read in its own em (font size), so a small caption and a large lede compare alike.
+# One function for both users: MEASURE_JS (desktop) and PHONE_SQUEEZE_JS (the phone row, 2026-12-22).
+TEXT_SQUEEZE_FN = r"""(ts) => {
+    const items = []; let blocks = 0;
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.closest('script,style,[hidden],[data-fill-ignore]')) continue;
+      const own = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, '');
+      if (own.length < ts.minChars) continue;
+      const s = getComputedStyle(el);
+      if (s.display === 'none' || s.visibility === 'hidden' || !/^horizontal/.test(s.writingMode)) continue;
+      // no height = no box (display: contents, an empty inline); a zero WIDTH with height is the defect at its extreme (the
+      // calibration fixture's lede measured 0 x 936 px, and a width filter here let it PASS). One pixel high = text kept for
+      // screen readers only (the 1 x 1 px clipped span), never a line somebody reads: PersonalSite 404, 2026-12-22
+      const r = el.getBoundingClientRect(); if (r.height <= 1) continue;
+      blocks++;
+      const em = r.width / (parseFloat(s.fontSize) || 16);
+      if (em < ts.maxEm) items.push({sel: el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : ''),
+                                     text: own.slice(0, 20), em: +em.toFixed(1), w: Math.round(r.width), h: Math.round(r.height)});
+    }
+    return {blocks, squeezed: items.length, items: items.slice(0, 6), narrowest: items.length ? Math.min(...items.map(i => i.em)) : null};
+  }"""
+
+# The phone row measures folded <details> too (a reader opens them): the page as it is, then with its blocks opened, and the
+# worst reading is returned. A reader never sees two blocks of one name= group open at once (the browser closes the other), so
+# turn k opens the k-th folded block of every group; blocks without a name open in turn 0 and stay open. A block that the
+# page's own script folds again in its turn (a scripted accordion) is then opened and read by itself. Folded again
+# afterwards, because a next target that differs only by #fragment reads this same document.
+UNFOLD_JS = r"""async (arg) => {
+  const read = __FN__, score = __SCORE__;
+  let worst = read(arg);
+  const all = [...document.querySelectorAll('details')].map(d => [d, d.open]), folded = all.filter(([, open]) => !open).map(([d]) => d);
+  if (!folded.length) return worst;
+  // `toggle` listeners and resize observers run in later tasks: a page that lays its block out there is read after them
+  const settled = () => new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 250); });
+  const seen = new Map(), turns = [];
+  for (const d of folded) {
+    const name = d.getAttribute('name'), k = name ? seen.get(name) || 0 : 0;
+    if (name) seen.set(name, k + 1);
+    (turns[k] ||= []).push(d);
+  }
+  const look = async (blocks) => {
+    for (const d of blocks) d.open = true;
+    await settled();
+    const now = read(arg); if (score(now) > score(worst)) worst = now;
+  };
+  try {
+    for (const turn of turns) {
+      await look(turn);
+      const shut = turn.length > 1 ? turn.filter(d => !d.open) : [];
+      for (const d of shut) await look([d]);
+    }
+  } finally {
+    for (const [d, open] of all) if (!open) d.open = false;
+    for (const [d, open] of all) if (open) d.open = true;
+    await settled();
+  }
+  return worst;
+}"""
+PHONE_SQUEEZE_JS = UNFOLD_JS.replace("__FN__", TEXT_SQUEEZE_FN).replace("__SCORE__", "m => m.squeezed * 1e6 + m.blocks")
 
 PHONE_JS = r"""(opts) => {
   const W = opts.w, tol = opts.tol, html = document.documentElement;
   // a stylesheet that did not load (root-absolute href opened from file://) leaves an unstyled page: not measurable.
   // Chromium keeps a sheet object for a missing file:// stylesheet, so the file check is done in Python (phone_rows)
-  const sheets = [...document.querySelectorAll('link[rel~="stylesheet"]')].filter(l => !l.disabled).map(l => l.href);
-  const unloaded = [...document.querySelectorAll('link[rel~="stylesheet"]')].filter(l => !l.sheet && !l.disabled).map(l => l.getAttribute('href'));
+  // Left out: an alternate sheet, and one for print only, unless a load handler was to switch it on (the media=print onload
+  // pattern: when the sheet is lost, the handler never ran); a preload whose handler makes it a sheet counts the same. @import targets count like links, where script may read the rules.
+  const printOnly = m => /^\s*(only\s+)?print\b[^,]*$/i.test(m || '');
+  const links = [...document.querySelectorAll('link[rel~="stylesheet"], link[rel~="preload"][as="style"]')].filter(l => l instanceof HTMLLinkElement && !l.disabled
+    && !l.matches('[rel~="alternate"]') && (l.onload || l.hasAttribute('onload') || (l.matches('[rel~="stylesheet"]') && !printOnly(l.media))));
+  const sheets = links.map(l => l.href.split('#')[0]);
+  const imports = (sheet) => { let rules = []; try { rules = sheet.cssRules || []; } catch (e) { return; }   // another origin's rules
+    for (const r of rules) { if (!(r instanceof CSSImportRule) || printOnly(r.media.mediaText)) continue;
+      try { sheets.push(new URL(r.href, sheet.href || document.baseURI).href.split('#')[0]); } catch (e) { continue; }   // no URL, no sheet
+      if (r.styleSheet) imports(r.styleSheet); } };
+  const alternate = s => s.ownerNode instanceof HTMLLinkElement && s.ownerNode.matches('[rel~="alternate"]');
+  for (const s of document.styleSheets) if (!s.disabled && !alternate(s) && !printOnly(s.media.mediaText)) imports(s);
+  const unloaded = links.filter(l => !l.sheet && l.matches('[rel~="stylesheet"]')).map(l => l.getAttribute('href'));
   // measured against the device width, never innerWidth: under mobile emulation an overflowing page widens the
   // layout viewport (PersonalSite measured innerWidth 375 -> 917), so scrollWidth - innerWidth reads 0 on the defect
   // without <meta name=viewport> a phone lays the page out at ~980 px and shrinks it to fit: no sideways scroll,
@@ -199,8 +298,20 @@ PHONE_JS = r"""(opts) => {
       culprits.push({sel: c.text ? 'text in ' + sel : sel, w: c.w, right: c.right});
     }
   }
-  return {over, sw: html.scrollWidth, sheets, unloaded, vpMeta, cls: html.getAttribute('data-page-class'), culprits};
+  // the same page as a browser with content-visibility shows it: past `tol` it scrolls sideways, else the text is cut off
+  const sw = html.scrollWidth, revealed = window.__fillGateRevealed || [];
+  let overAsIs = over;
+  if (over > tol && revealed.length) {
+    const put = (el, v, pr) => v ? el.style.setProperty('content-visibility', v, pr) : el.style.removeProperty('content-visibility');
+    for (const [el, v, pr] of revealed) put(el, v, pr);
+    overAsIs = html.scrollWidth - W;
+    for (const [el] of revealed) el.style.setProperty('content-visibility', 'visible', 'important');
+  }
+  return {over, overAsIs, sw, sheets, unloaded, vpMeta, cls: html.getAttribute('data-page-class'), culprits};
 }"""
+# the same reading with folded blocks open: a closed <details> keeps its content out of scrollWidth (2026-12-22: a notes page
+# read 375 px and became 521 px wide when its answer was opened)
+PHONE_UNFOLDED_JS = UNFOLD_JS.replace("__FN__", PHONE_JS).replace("__SCORE__", "m => m.over")
 
 
 def phone_rule(reg: dict) -> dict:
@@ -228,19 +339,70 @@ def phone_verdict(meas: dict, reg: dict, forced_class: str | None = None) -> dic
         return {"status": "WARN", "cls": cls, "notes": [],
                 "reasons": ["phone width NOT measurable: stylesheet(s) did not load ("
                             + ", ".join(str(h) for h in meas["unloaded"][:3])
-                            + "); a root-absolute href opened from file:// leaves an unstyled page. Serve the built folder "
-                              "on a loopback http server and pass the URL"]}
+                            + "); an unstyled page has other widths. From file:// a root-absolute href finds nothing: serve the built "
+                              "folder on a loopback http server and pass the URL. From a server, measure the page again"]}
     if meas.get("vpMeta") is None:
         return {"status": rule.get("no_viewport_meta_severity", "WARN"), "cls": cls, "notes": [],
                 "reasons": ["no <meta name=\"viewport\">: a phone lays the page out at desktop width and shrinks it to fit, so the "
                             "text is too small to read (sideways overflow not ruled on). Add "
                             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> and re-run"]}
     if meas["over"] <= tol:
+        if meas.get("foldedError"):   # half a page read is not a clean page: every caller must see it, so it is a reason, not a note
+            return {"status": "WARN", "cls": cls, "notes": [],
+                    "reasons": [f"folded <details> NOT measured at phone width: {meas['foldedError']} (the page fits while they are folded)"]}
         return {"status": "PASS", "cls": cls, "reasons": [], "notes": []}
-    why = (f"page scrolls sideways at phone width: {meas['sw']}px wide on a {rule['viewport'][0]}px screen (+{meas['over']}px)"
+    if meas.get("overAsIs", meas["over"]) <= tol:
+        what = (f"content is cut off at phone width: it needs {meas['sw']}px on a {rule['viewport'][0]}px screen (+{meas['over']}px) and its "
+                "content-visibility:auto section clips the rest, so it cannot even be scrolled to")
+    else:
+        what = f"page scrolls sideways at phone width: {meas['sw']}px wide on a {rule['viewport'][0]}px screen (+{meas['over']}px)"
+        shown = meas.get("overAsIs", meas["over"])
+        if meas["over"] - shown > tol:   # the reader sees `shown`; the rest is cut off inside a skipped section
+            what += f"; {shown}px of it scrolls, the rest is cut off inside a content-visibility:auto section"
+    if meas.get("folded"):
+        what = "once a folded <details> is opened, " + what
+    why = (what
            + ("; widest box(es): " + ", ".join(f"{c['sel']} {c['w']}px" for c in meas["culprits"]) if meas.get("culprits") else
               "; no single box wider than the screen (look for negative margins, transforms or absolutely placed items)"))
     return {"status": rule.get("severity", "WARN"), "cls": cls, "reasons": [why], "notes": []}
+
+
+def text_squeeze_opts(reg: dict) -> dict:
+    """The thresholds both runs of the squeezed-text check use (a registry without the row: the desktop run keeps these defaults)."""
+    rule = reg.get("defect_squeezed_text_block") or {}
+    return {"minChars": rule.get("min_chars", 20), "maxEm": rule.get("max_em", 4)}
+
+
+def text_squeeze_reason(tq: dict, rule: dict, advice: str) -> str:
+    return (f"{tq['squeezed']} text block(s) of >= {rule.get('min_chars', 20)} characters squeezed under {rule.get('max_em', 4)} em wide "
+            f"({advice}): " + "; ".join(f"{i['sel']} '{i['text']}' {i['em']} em x {i['h']}px" for i in tq["items"][:3]))
+
+
+def phone_squeeze_verdict(meas: dict, reg: dict, cls: str | None) -> dict:
+    """Pure: {status, reasons} of the squeezed-text check at phone width. status None = not ruled on (a fixed-size class, a lost
+    stylesheet, no viewport tag, no long text on screen, no registry row): never a PASS nobody measured. Kept apart from phone_verdict because callers of
+    phone_rows read `status` / `reasons` as "the page scrolls sideways" and stop on it; this finding is advice."""
+    rule, tq = reg.get("defect_squeezed_text_block"), meas.get("textSqueeze")
+    if not rule or phone_exempt(cls, reg) or meas.get("unloaded") or meas.get("vpMeta") is None:
+        return {"status": None, "reasons": []}
+    if not tq:
+        return {"status": "WARN", "reasons": [f"squeezed text NOT measured at phone width: {meas.get('squeezeError') or 'no value'}"]}
+    if not tq["blocks"]:   # no long text on screen (a script has not drawn it, or there is none): nothing was judged
+        return {"status": None, "reasons": []}
+    if not tq["squeezed"]:
+        return {"status": "PASS", "reasons": []}
+    return {"status": rule.get("severity", "WARN"), "reasons": ["at phone width " + text_squeeze_reason(
+        tq, rule, "let it wrap below its neighbour; a table of many columns reads better as one card per row, AssetVault table-row-cards")]}
+
+
+def fold_phone_squeeze(rows: list[dict]) -> list[dict]:
+    """The CLI's view of phone_rows: a squeeze finding raises `status` and joins `reasons`; `width_status` stays the overflow's."""
+    rank = {"PASS": 0, "WARN": 1, "FAIL": 2}
+    for r in rows:
+        if r.get("squeeze_reasons"):
+            r["reasons"] = r["reasons"] + r["squeeze_reasons"]
+            r["status"] = max(r["status"], r["squeeze_status"], key=lambda x: rank.get(x, 1))
+    return rows
 
 
 def missing_file_sheets(hrefs: list[str]) -> list[str]:
@@ -255,9 +417,54 @@ def missing_file_sheets(hrefs: list[str]) -> list[str]:
     return out
 
 
+def watch_sheets(page) -> dict[str, str]:
+    """{stylesheet URL as the page asked for it: how it failed} for one page, filled by its network events and emptied when a new
+    document answers (another #fragment, a download or a 204 brings none: the document stays, and so does what it lacks). A redirect
+    is followed back to the first URL, and a URL that arrives on a later try is dropped. Left out: requests this gate aborts
+    itself (route_local_only: a page is ruled on without its web fonts' sheet)."""
+    failed: dict[str, str] = {}
+
+    def asked(req) -> str:
+        while req.redirected_from:
+            req = req.redirected_from
+        return urllib.parse.urldefrag(req.url)[0]
+
+    def replaces_document(resp) -> bool:
+        try:
+            return (resp.request.is_navigation_request() and resp.request.frame == page.main_frame
+                    and not 300 <= resp.status < 400 and resp.status not in (204, 205)
+                    and "attachment" not in resp.headers.get("content-disposition", "").lower())
+        except Exception:   # Playwright: a frame that is only being created, so never the page's own
+            return False
+
+    def on_failed(req):
+        if req.resource_type == "stylesheet" and is_local(req.url):
+            failed[asked(req)] = str(req.failure or "failed")
+
+    def on_response(resp):
+        if replaces_document(resp):
+            failed.clear()
+        if resp.request.resource_type != "stylesheet":
+            return
+        if resp.status >= 400:
+            failed[asked(resp.request)] = f"HTTP {resp.status}"
+        else:   # a body cut off after this answer still fires requestfailed
+            failed.pop(asked(resp.request), None)
+    page.on("requestfailed", on_failed); page.on("response", on_response)
+    return failed
+
+
 def phone_control_problems(label: str, meas: dict, reg: dict) -> list[str]:
     rule = phone_rule(reg)
     tol, floor = rule.get("tolerance_px", 1), rule.get("phone_control_min_px", 300)
+    if label.startswith("phone-squeeze-"):
+        if not reg.get("defect_squeezed_text_block"):
+            return []
+        tq = meas.get("textSqueeze") or {}
+        got = f"blocks {tq.get('blocks')}, squeezed {tq.get('squeezed')}, overflow {meas.get('over')}px {meas.get('squeezeError') or ''}"
+        want = 2 if label == "phone-squeeze-bad" else 0   # bad: one cell in the open table, one in the table inside a folded <details>
+        return [] if (tq.get("blocks") or 0) >= 2 and tq["squeezed"] == want and meas["over"] <= tol else [
+            f"want {want} squeezed of >= 2 blocks on a page that does not overflow; got {got}"]
     if label == "phone-unloaded":
         return [] if any("__page-fill-gate-missing__" in h for h in meas.get("unloaded") or []) else [
             f"the missing root-absolute stylesheet must be named unloaded; got {meas.get('unloaded')}"]
@@ -270,6 +477,17 @@ def phone_control_problems(label: str, meas: dict, reg: dict) -> list[str]:
     if label == "phone-text":
         ok = meas["over"] > tol and any(c["sel"] == "text in p.hash" for c in meas.get("culprits", []))
         return [] if ok else [f"80-char hash must overflow and be named 'text in p.hash'; got {meas['over']}px {meas.get('culprits')}"]
+    if label == "phone-skipped-bad":
+        ok = (meas["over"] > floor and meas.get("overAsIs", meas["over"]) <= tol
+              and any(c["sel"] == "a" for c in meas.get("culprits", [])))
+        return [] if ok else [f"the unwrapped URL in a content-visibility:auto section must read > {floor}px with the section laid out, "
+                              f"<= {tol}px without, and be named 'a'; got {meas['over']}px / {meas.get('overAsIs')}px {meas.get('culprits')}"]
+    if label == "phone-folded-bad":
+        ok = meas["over"] > floor and meas.get("folded") and any(c["sel"] == "table" for c in meas.get("culprits", []))
+        return [] if ok else [f"the bare 900 px table inside a folded <details> must overflow by > {floor}px once opened, and only then, "
+                              f"and be named; got {meas['over']}px, folded {meas.get('folded')} {meas.get('culprits')}"]
+    if label == "phone-skipped-good":
+        return [] if meas["over"] <= tol else [f"a wrapped URL beside a hidden=until-found table must not overflow; got {meas['over']}px"]
     if label == "phone-bad":
         if meas["over"] <= floor:
             return [f"bare 900 px table must overflow by > {floor}px; got {meas['over']}px"]
@@ -313,7 +531,8 @@ def phone_rows(browser, targets, reg: dict, forced_class=None, controls=True, wo
                               has_touch=bool(rule.get("mobile", True)))
     ctx.route("http://**", route_local_only); ctx.route("https://**", route_local_only)
     pages = [ctx.new_page() for _ in range(max(1, int(workers)))]
-    opts = {"w": w, "tol": rule.get("tolerance_px", 1)}
+    failed_sheets = {page: watch_sheets(page) for page in pages}
+    opts, ts = {"w": w, "tol": rule.get("tolerance_px", 1)}, reg.get("defect_squeezed_text_block") and text_squeeze_opts(reg)
     rows = []
     n_ctl = len(PHONE_CONTROLS) if controls else 0
     work = ([str(FIXTURES / f) for f in PHONE_CONTROLS] if controls else []) + list(targets)
@@ -343,6 +562,7 @@ def phone_rows(browser, targets, reg: dict, forced_class=None, controls=True, wo
                     raise nav_error
                 left_ms = max(1000.0, 60000 - (time.monotonic() - t0[idx]) * 1000)   # one 60 s budget per page
                 page.wait_for_load_state("load", timeout=left_ms)
+                page.evaluate(REVEAL_JS)
                 fonts = settle(page)
                 if fonts in ("timeout", "loading"):
                     raise FontsPending(f"web fonts still loading after {FONTS_WAIT_MS} ms; widths not measurable")
@@ -353,7 +573,23 @@ def phone_rows(browser, targets, reg: dict, forced_class=None, controls=True, wo
             ready[0][0].wait_for_timeout(QUIET_MS)   # once per batch: every page in it has had its fonts AND this long
         for page, idx in ready:
             try:
-                measured.append((idx, page.evaluate(PHONE_JS, opts), None))
+                meas = page.evaluate(PHONE_JS, opts)
+                if meas["over"] <= opts["tol"]:
+                    try:   # a failure here leaves the reading of the folded page standing, and says so as a WARN
+                        opened = page.evaluate(PHONE_UNFOLDED_JS, opts)
+                        if opened["over"] > opts["tol"]:
+                            meas = {**opened, "folded": True}
+                    except Exception as exc:
+                        meas["foldedError"] = str(exc).splitlines()[0][:200]
+                # only sheets that style this document (linked or imported, for this view)
+                meas["unloaded"] = (meas.get("unloaded") or []) + [f"{u}: {why}" for u, why in failed_sheets[page].items()
+                                                                   if u in (meas.get("sheets") or [])]
+                if ts:
+                    try:   # after the overflow reading (it opens the folded blocks); its failure leaves that verdict standing
+                        meas["textSqueeze"] = page.evaluate(PHONE_SQUEEZE_JS, ts)
+                    except Exception as exc:
+                        meas["squeezeError"] = str(exc).splitlines()[0][:200]
+                measured.append((idx, meas, None))
             except Exception as exc:
                 measured.append((idx, None, exc))
     measured.sort(key=lambda m: m[0])   # error rows and measured rows of a batch were appended in two passes
@@ -365,17 +601,25 @@ def phone_rows(browser, targets, reg: dict, forced_class=None, controls=True, wo
                 raise failure or RuntimeError("no measurement")
             meas["unloaded"] = (meas.get("unloaded") or []) + missing_file_sheets(meas.get("sheets") or [])
             v = phone_verdict(meas, reg, None if is_ctl else forced_class)
+            sq = phone_squeeze_verdict(meas, reg, v["cls"])
             err = None
         except Exception as exc:
             meas, err = {"over": None, "sw": None, "culprits": []}, f"could not measure at phone width: {exc}"
-            v = {"status": "WARN", "cls": "?", "reasons": [err], "notes": []}
+            v, sq = {"status": "WARN", "cls": "?", "reasons": [err], "notes": []}, {"status": None, "reasons": []}
+        raw = meas
+        lost = bool(meas.get("unloaded")) and not phone_exempt(v["cls"], reg)
+        if lost:   # the unstyled page's widths are no widths of this page: nobody downstream may read them as such
+            meas = {"over": None, "sw": None, "culprits": []}
         rows.append({"target": t, "control": PHONE_CONTROLS[pathlib.Path(t).name] if is_ctl else None, "kind": "phone",
+                     "measurable": err is None and not lost,
                      "viewport": f"{w}x{h}m", "class": v["cls"], "inferred": False, "status": v["status"],
                      "width_status": v["status"], "consistency_status": "PASS", "consistency_reasons": [],
-                     "overflow_px": meas.get("over"), "scroll_width": meas.get("sw"), "culprits": meas.get("culprits", []),
+                     "overflow_px": meas.get("over"), "overflow_as_is_px": meas.get("overAsIs", meas.get("over")), "scroll_width": meas.get("sw"), "culprits": meas.get("culprits", []),
                      "reach": 0, "fill": 0, "left_void": 0, "right_void": 0, "areas": [], "chrome": [],
                      "sibling_drift": None, "duplicate_rules": None, "reasons": v["reasons"], "notes": v["notes"],
-                     "_meas": None if not is_ctl else meas})
+                     "folded_error": meas.get("foldedError"),   # set: the page was read with its blocks folded only
+                     "text_squeeze": raw.get("textSqueeze") if sq["status"] else None, "squeeze_status": sq["status"], "squeeze_reasons": sq["reasons"],
+                     "_meas": None if not is_ctl else raw})
     ctx.close()
     if controls:
         for name, label in PHONE_CONTROLS.items():
@@ -699,29 +943,8 @@ MEASURE_JS = r"""(opts) => {
     }
     out.overflow = {total: items.length, items: items.slice(0, 8)};
   }
-  // ---- squeezed text block (2026-12-16): a paragraph crushed into a column a few characters wide ----
-  // A grid or flex row whose text cell has no lower bound gives way to a long sibling: a list page set a one-sentence
-  // heading beside its lede and the lede became one character wide and ~1,700 px tall, while every other check PASSed.
-  // Whole document, every viewport. Only an element whose OWN text (its direct text nodes) has >= minChars non-space
-  // characters counts as a block; its width is read in its own em (font size), so a small caption and a large lede compare alike.
-  if (opts.textSqueeze) {
-    const ts = opts.textSqueeze, items = []; let blocks = 0;
-    for (const el of document.querySelectorAll('body *')) {
-      if (el.closest('script,style,[hidden],[data-fill-ignore]')) continue;
-      const own = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, '');
-      if (own.length < ts.minChars) continue;
-      const s = cs(el);
-      if (s.display === 'none' || s.visibility === 'hidden' || !/^horizontal/.test(s.writingMode)) continue;
-      // no height = no box (display: contents, an empty inline); a zero WIDTH with height is the defect at its extreme (the
-      // calibration fixture's lede measured 0 x 936 px, and a width filter here let it PASS)
-      const r = el.getBoundingClientRect(); if (r.height < 1) continue;
-      blocks++;
-      const em = r.width / (parseFloat(s.fontSize) || 16);
-      if (em < ts.maxEm) items.push({sel: el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : ''),
-                                     text: own.slice(0, 20), em: +em.toFixed(1), w: Math.round(r.width), h: Math.round(r.height)});
-    }
-    out.textSqueeze = {blocks, squeezed: items.length, items: items.slice(0, 6), narrowest: items.length ? Math.min(...items.map(i => i.em)) : null};
-  }
+  // ---- squeezed text block (2026-12-16): TEXT_SQUEEZE_FN, the same function the phone row runs ----
+  if (opts.textSqueeze) out.textSqueeze = (""" + TEXT_SQUEEZE_FN + r""")(opts.textSqueeze);
   return out;
 }"""
 
@@ -1219,9 +1442,7 @@ def verdict(meas: dict, reg: dict, forced_class: str | None = None) -> dict:
         sev = tq_rule.get("severity", "WARN")
         if sev == "FAIL" or status == "PASS":
             status = sev
-        reasons.append(f"{tq['squeezed']} text block(s) of >= {tq_rule.get('min_chars', 20)} characters squeezed under "
-                       f"{tq_rule.get('max_em', 4)} em wide (give the column a minimum width or let it wrap below its neighbour): "
-                       + "; ".join(f"{i['sel']} '{i['text']}' {i['em']} em x {i['h']}px" for i in tq["items"][:3]))
+        reasons.append(text_squeeze_reason(tq, tq_rule, "give the column a minimum width or let it wrap below its neighbour"))
     if inferred:
         # An inferred class caps the verdict at WARN in BOTH directions, fixed
         # 2026-09-08. The downgrade used to apply only to FAIL, so a page whose
@@ -1322,11 +1543,11 @@ def gate_paths(targets, viewports=None, forced_class=None, reg=None, controls=Tr
             raise RuntimeError(f"instrument unavailable: {exc}") from exc
         with sync_playwright() as pw:
             try:
-                browser = pw.chromium.launch()
+                browser = page_browser.launch(pw)
             except Exception as exc:
                 raise RuntimeError(f"instrument unavailable: {exc}") from exc
             try:
-                return phone_rows(browser, targets, reg, forced_class, controls)
+                return fold_phone_squeeze(phone_rows(browser, targets, reg, forced_class, controls))
             finally:
                 browser.close()
     gating = [tuple(v) for v in reg["reference_viewports"]["gating"]]
@@ -1343,7 +1564,7 @@ def gate_paths(targets, viewports=None, forced_class=None, reg=None, controls=Tr
         work = [str(FIXTURES / f) for f in ALL_CONTROLS] + work
     with sync_playwright() as pw:
         try:
-            browser = pw.chromium.launch()
+            browser = page_browser.launch(pw)
         except Exception as exc:
             raise RuntimeError(f"instrument unavailable: {exc}") from exc
         for t in work:
@@ -1369,8 +1590,7 @@ def gate_paths(targets, viewports=None, forced_class=None, reg=None, controls=Tr
                             "overflowTol": reg.get("defect_clipped_overflow", {}).get("tolerance_px", 2),
                             "squeezeSel": ", ".join(reg.get("defect_squeezed_side_panel", {}).get("selectors", [])),
                             "squeezeMax": reg.get("defect_squeezed_side_panel", {}).get("max_label_chars", 24),
-                            "textSqueeze": {"minChars": reg.get("defect_squeezed_text_block", {}).get("min_chars", 20),
-                                            "maxEm": reg.get("defect_squeezed_text_block", {}).get("max_em", 4)}}
+                            "textSqueeze": text_squeeze_opts(reg)}
                     meas = page.evaluate(MEASURE_JS, opts)
                     if not cls_for_scope and reg["classes"].get(meas["cls"], {}).get("scope"):
                         opts["scope"] = reg["classes"][meas["cls"]]["scope"]; meas = page.evaluate(MEASURE_JS, opts)
@@ -1430,7 +1650,7 @@ def gate_paths(targets, viewports=None, forced_class=None, reg=None, controls=Tr
                 finally:
                     page.close()
         if phone:
-            rows += phone_rows(browser, targets, reg, forced_class, controls)
+            rows += fold_phone_squeeze(phone_rows(browser, targets, reg, forced_class, controls))
         browser.close()
     if controls:
         for name, label in ALL_CONTROLS.items():
@@ -1468,7 +1688,8 @@ def fmt(r: dict) -> str:
     cls = ("inferred:" if r["inferred"] else "") + str(r["class"])
     if r.get("kind") == "phone":
         line = (f"fill-gate: {r['status']:4s} {r['viewport']:9s} class={cls:24s} phone overflow="
-                f"{'?' if r.get('overflow_px') is None else str(r['overflow_px']) + 'px'}  {who}")
+                f"{'?' if r.get('overflow_px') is None else str(r['overflow_px']) + 'px'} squeezed="
+                f"{(r.get('text_squeeze') or {}).get('squeezed', '?')}  {who}")
         line += "".join("\n           - " + x for x in r["reasons"]) + "".join("\n           note: " + x for x in r.get("notes") or [])
         return line
     line = f"fill-gate: {r['status']:4s} {r['viewport']:9s} class={cls:24s} reach={r['reach']:.0%} fill={r['fill']:.0%} void L/R={r['left_void']}/{r['right_void']}px  {who}"
@@ -1517,8 +1738,9 @@ def main(argv=None) -> int:
             vals = ", ".join(f"{r['control']} {r['overflow_px']}px" for r in phone_ctl if r["control"] in ("phone-bad", "phone-good"))
             txt = next((f"{r['overflow_px']}px" for r in phone_ctl if r["control"] == "phone-text"), "?")
             pc = (f"phone controls fired (bare 900 px table overflows and is named, wrapped one does not: {vals}; "
-                  f"unbreakable 80-char string named as text ({txt}); page without a viewport tag and page with an "
-                  "unloadable stylesheet reported as such)")
+                  f"unbreakable 80-char string named as text ({txt}); an unwrapped URL inside a content-visibility:auto section "
+                  "found and the wrapped one not; a wide table in a folded block found; two table cells crushed at phone width found, one of them in a folded block, and none "
+                  "in the same tables as cards; page without a viewport tag and page with an unloadable stylesheet reported as such)")
             ctl = pc if phone == "only" else f"{ctl}; {pc}"
         print(f"fill-gate: {'FAIL' if n_fail else 'PASS'} — {n_fail} FAIL / {n_warn} WARN over {len([r for r in rows if not r['control']])} file×viewport rows; {ctl}")
     return 1 if any(r["status"] == "FAIL" and not r["control"] for r in rows) else 0

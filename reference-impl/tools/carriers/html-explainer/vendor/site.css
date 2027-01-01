@@ -11,9 +11,9 @@
   --mono:"IBM Plex Mono","Consolas","Courier New",monospace;
   --sans:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
   --serif:"Noto Serif TC","Noto Sans TC","Microsoft JhengHei",serif;
-  /* Alias tokens are NOT declared here: --display (title + chapter heading face), --ink-2 (secondary ink),
-     --line-strong (stronger rule), --chrome-bg (article-look nav/rail ground). Each rule reads var(--alias,var(--base)),
-     so an unset alias follows its base where the base is resolved. Declared here as var(--base), it froze the :root
+  /* Follower tokens are NOT declared here: --display (title + chapter heading face), --ink-2 (secondary ink),
+     --line-strong (stronger rule), --chrome-bg (article-look nav/rail ground). Each rule reads var(--token,var(--base)),
+     so an unset one follows its base where the base is resolved. Declared here as var(--base), it froze the :root
      value, and a host that set --paper lower than :root left the nav and rail on the old paper (review 2026-12-13). */
   --measure:none;                                /* prose measure; only the article look (SH-22) reads it */
   /* Column widths (WC-P5-03): the layout reads --nav-w and --rail-w only. site.js writes the user's choice to
@@ -29,7 +29,7 @@
   /* Ground layer (SH-26): off by default; a theme turns it on with --ground-display:block and picks an image from the
      menu below (--ground-xuan, --ground-grid) or its own, with the size, opacity and blend that image wants. */
   --ground-display:none; --ground-image:none; --ground-size:auto; --ground-opacity:1; --ground-blend:normal;
-  /* a ground theme sets --chrome-bg:transparent so the nav and rail show the ground (alias, see above) */
+  /* a ground theme sets --chrome-bg:transparent so the nav and rail show the ground (follower token, see above) */
 }
 @media (min-width:1500px){:root{--rail-w:var(--rail-w-on);--rail-display:block;--xflow-display:none;}}
 html.nav-off{--nav-w:0px;}
@@ -37,7 +37,6 @@ html.rail-off{--rail-w:0px;--xflow-display:grid;}
 /* prose-doc-layer.css (loaded last) sizes #side and its main margin from --pdl-side-w, declared on :root; this rule is one
    step more specific, so the shared layer follows --nav-w without being edited */
 html:root{--pdl-side-w:var(--nav-w);}
-html{scroll-behavior:smooth;}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);line-height:1.8;-webkit-font-smoothing:antialiased;}
 *{box-sizing:border-box;}
 #side{position:fixed;left:0;top:0;bottom:0;width:var(--nav-w);overflow:auto;background:var(--plate);

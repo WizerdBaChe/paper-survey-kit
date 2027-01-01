@@ -1,4 +1,4 @@
-"""html-explainer carrier: explainer/1 or explainer/2 content -> ONE self-contained .html file.
+"""html-explainer carrier: explainer/1 to explainer/5 content -> ONE self-contained .html file.
 
 render(content, content_dir, out_path, look="plain", ground=None) -> None   (the build.py contract)
 resolve_look(look, ground, previous) -> (look, ground, why)                 (build.py calls it before render)
@@ -305,6 +305,7 @@ class _Ctx:
         self.n_keys = 0
         self.n_figs = 0
         self.n_odometers = 0
+        self.n_marks = 0
 
     @staticmethod
     def _unique(key, ident, used):
@@ -322,6 +323,9 @@ class _Ctx:
                 out.append(esc(val))
             elif kind == "bold":
                 out.append(f"<b>{esc(val)}</b>")
+            elif kind == "mark":
+                self.n_marks += 1
+                out.append(f'<mark class="hl-stroke">{esc(val)}</mark>')
             elif kind == "gloss":
                 self.n_keys += 1
                 out.append(f'<span class="sym" tabindex="0" data-key="{esc(self.gkey[val])}">{esc(self.glossary[val]["term"])}</span>')
@@ -633,6 +637,10 @@ def render(content, content_dir, out_path, look="plain", ground=None):
     has_odo = ctx.n_odometers > 0
     css_copy += (_vendor("odometer-counter.css") + "\n") if has_odo else ""
     js_odo = _vendor("odometer-counter.js") if has_odo else ""
+    # key phrases ([[m:words]], explainer/5): AssetVault highlighter-stroke, only on a page that has one
+    has_mark = ctx.n_marks > 0
+    css_copy += (_vendor("highlighter-stroke.css") + "\n") if has_mark else ""
+    js_mark = _vendor("highlighter-stroke.js") if has_mark else ""
     css_wt = walkthrough.player_css() + "\n" + WALK_CSS if wblocks else ""
     js_wt = walkthrough.player_js() if wblocks else ""
     article = look == "article"
@@ -650,13 +658,14 @@ def render(content, content_dir, out_path, look="plain", ground=None):
     rail_tools = gloss_btn if article else ""
     look_style = f"<style>\n{css_look}</style>\n" if article else ""
     if ("</style" in (css_site + css_look + css_prose + css_carrier + css_copy + css_wt).lower()
-            or "</script" in (js_site + RAIL_JS + js_copy + js_wt + js_odo).lower()):
+            or "</script" in (js_site + RAIL_JS + js_copy + js_wt + js_odo + js_mark).lower()):
         raise ValueError("inlined asset contains a closing style/script tag; refusing to build a broken page")
     copy_style = f"<style>\n{css_copy}</style>\n" if css_copy else ""
     copy_script = f'<script type="module">\n{js_copy}</script>\n' if has_code else ""
     copy_style += f"<style>\n{css_wt}</style>\n" if wblocks else ""
     copy_script += f"<script>\n{js_wt}</script>\n" if wblocks else ""
     copy_script += f"<script>\n{js_odo}</script>\n" if has_odo else ""
+    copy_script += f"<script>\n{js_mark}</script>\n" if has_mark else ""
 
     doc = f"""<!doctype html>
 <html lang="{esc(meta['lang'])}" data-page-class="{PAGE_CLASS}" data-audience="{esc(meta['audience'])}"{root_attrs}>

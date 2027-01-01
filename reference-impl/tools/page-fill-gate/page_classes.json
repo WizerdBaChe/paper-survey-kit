@@ -35,7 +35,7 @@
     "source": "ops/environment.md § Display & UI-build premise — 2560x1440 @150% maximised Chrome, external FHD; re-measure when the screen or scaling changes"
   },
   "defect_page_overflow": {
-    "definition": "the whole page scrolls sideways on a phone: document.documentElement.scrollWidth exceeds the phone viewport width by more than tolerance_px. Measured against the device width, never innerWidth (mobile emulation widens the layout viewport to fit an overflowing page, so scrollWidth - innerWidth reads 0 on the defect)",
+    "definition": "the whole page scrolls sideways on a phone: document.documentElement.scrollWidth exceeds the phone viewport width by more than tolerance_px. Measured against the device width, never innerWidth (mobile emulation widens the layout viewport to fit an overflowing page, so scrollWidth - innerWidth reads 0 on the defect). Read with every content-visibility:auto element laid out: such an element clips its overflow, so the text is cut off and the page never widens (reported as cut off, not as a sideways scroll). A page that fits is read once more with its folded <details> open (2026-12-22): a closed one keeps its content out of scrollWidth",
     "viewport": [375, 812],
     "mobile": true,
     "tolerance_px": 1,
@@ -109,8 +109,9 @@
     "min_chars": 20,
     "max_em": 4,
     "severity": "WARN",
-    "applies_to": "every class and viewport, whole document; hidden, [data-fill-ignore] and vertical-writing elements are skipped",
-    "added": "2026-12-16, a site proposal, option B (ruled by the model under the user's delegation of technical forks) — a list page's head left its lede one character wide (~1,700 px tall) at 1440 px while verify PASSed; controls = fixtures known-bad-text-squeeze.html / known-good-text-squeeze.html, asserted on squeezed count and narrowest em"
+    "applies_to": "every class and viewport, whole document; hidden, [data-fill-ignore] and vertical-writing elements are skipped; at phone width not ruled on for fixed-size classes, a page whose stylesheet was lost, one without a viewport tag or one with no long text on screen",
+    "added": "2026-12-16, a site proposal, option B (ruled by the model under the user's delegation of technical forks) — a list page's head left its lede one character wide (~1,700 px tall) at 1440 px while verify PASSed; controls = fixtures known-bad-text-squeeze.html / known-good-text-squeeze.html, asserted on squeezed count and narrowest em",
+    "revised": "2026-12-22, proposal a site proposal M2, user: 「照提案做」 — the phone row (375 px) runs the same function with folded <details> opened, WARN, kept in its own row keys (text_squeeze, squeeze_status, squeeze_reasons) and folded into status/reasons by the CLI only; one-pixel-high text (screen-reader lines) no longer counts; controls = fixtures known-bad-phone-squeeze.html (2 squeezed) / known-good-phone-squeeze.html (0); false-alarm read on PersonalSite's 500 built pages: 29 findings on 10 pages, 2 of them the same 1 x 1 px screen-reader line"
   },
   "classes": {
     "document-short": {

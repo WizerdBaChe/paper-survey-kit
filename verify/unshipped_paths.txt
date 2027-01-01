@@ -97,7 +97,6 @@ hooks/_lib/peer_zone.py
 hooks/project_registry_gist.py
 hooks/tests/test_hosts.py
 references/design-axes/
-references/writing-norms/claim-reach.md
 references/writing-norms/paragraph-plan.md
 reports/dispatch-and-shell-timeout-retro-2026-10-13.md
 rules/capability-default-on.md
@@ -116,3 +115,26 @@ tools/research-graph/tests/test_after_register_parity.py
 tools/ui-shot/scripts/carrier_fullpage.cjs
 # Made by the installer from verify/host.toml (AGENTS.md, install table); never shipped.
 adapt/host.toml
+# Added at v1.4.0: files that the two writing-norm files and the refreshed text cite (consumers of the norms, provenance) and that
+# are not shipped: other skills' files, origin rules and routing indexes, a design record, and the tests and notes beside the two
+# new shared helpers.
+references/writing-norms/clean-room-record.md
+skills/audience-fit/SKILL.md
+skills/audience-fit/references/honest-data-readability.md
+skills/comsol-agent-pipeline/SKILL.md
+skills/diagram-authoring/references/representation-models.md
+skills/literature-search-extract/references/extraction-playbook.md
+skills/scientific-research-guide/SKILL.md
+skills/scientific-research-guide/references/tier-framework.md
+ops/60-record-templates.md
+ops/rule-registry.md
+ops/rule-registry/WRITING_NORMS.md
+ops/rules-usage-dict.md
+skill-trigger-dict.md
+rules/office-deck-build.md
+rules/reader-cold-read.md
+outputs/gpu-fan-wake-20261227/README.md
+hooks/tests/test_page_browser.py
+tools/pptx-render/README.md
+tools/pptx-render/test_render.py
+tools/pptx-edit-headroom/open_deck_test.py

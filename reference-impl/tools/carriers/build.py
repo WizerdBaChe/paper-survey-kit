@@ -69,20 +69,20 @@ def _module(cid, name):
 
 def _previous_look(cid, out_path):
     """-> (the look label the existing --out was stamped with, or None; a note when it could not be used). An
-    output stamped by this carrier before looks existed was plain. Any unreadable stamp (broken JSON, JSON that is
-    not an object, an unreadable file) is never fatal here: the look then comes from the carrier default, and the
-    note says why (review 2026-12-12: a list-shaped stamp raised out of build)."""
+    output stamped by this carrier before looks existed was plain. A broken stamp or an unreadable file is never
+    fatal here: the look then comes from the carrier default, and the note says why."""
     if not out_path.exists():
         return None, ""
     try:
         st, _ = _stamp.read(out_path)
-    except Exception as e:  # noqa: BLE001 — stamp.read raises AttributeError on a non-object stamp
+    except (_stamp.StampUnreadable, OSError) as e:
         return None, f"; the existing output's stamp is unreadable ({type(e).__name__}), so it was not followed"
-    if not isinstance(st, dict):
-        return None, "; the existing output carries no stamp, so it was not followed" if st is None else \
-            "; the existing output's stamp is not an object, so it was not followed"
+    if st is None:
+        return None, "; the existing output carries no stamp, so it was not followed"
     if st.get("carrier") != cid:
         return None, f"; the existing output was built by {st.get('carrier')!r}, so its look was not followed"
+    if not isinstance(st.get("look", "plain"), str):
+        return None, f"; the existing output's stamp names no look ({st['look']!r}), so it was not followed"
     return st.get("look", "plain"), ""
 
 
@@ -201,35 +201,10 @@ def scan(root):
 
 
 # ------------------------------------------------------------------ selftest
-# Open defects this selftest carries until they are fixed: each is PROBED every run, and the closing line names its
-# proposal while it reproduces, so whoever next changes a carrier meets it in the verify step it must run anyway
-# (user 2026-12-12: 「把他掛到會自己觸發的位置」). When a probe stops reproducing, the line says to settle the
-# proposal and drop the probe; the reminder cannot outlive the defect.
-CARRIED_STAMP_READ = ROOT.parents[1] / "outputs" / "hmi-standing-light-20261210" / "提案單_載體印記非物件讀取_20261212.md"
-
-
-def _carried_probes(tmp):
-    """-> (carried lines, fail lines). Each probe writes its own minimal page, so it runs whichever carriers are
-    active (delta review 2026-12-12: a probe inside the per-carrier loop could vanish silently)."""
-    p = tmp / "carried-nonobject-stamp.html"
-    p.write_text('<!doctype html><html><head><meta name="carrier-stamp" content="[1]"></head><body></body></html>\n',
-                 encoding="utf-8", newline="\n")
-    try:
-        verdict = _stamp.check(p)[0]
-    except AttributeError:
-        return [("OPEN DEFECT carried: build.py check crashes (AttributeError) on a page whose stamp is not an "
-                 f"object; fix it while you are here: {CARRIED_STAMP_READ.as_posix()}")], []
-    if verdict == "edited":
-        return [("the carried defect 'build.py check crashes on a non-object stamp' no longer reproduces: settle "
-                 f"{CARRIED_STAMP_READ.as_posix()} and drop this probe")], []
-    return [], [f"carried probe: check on a non-object stamp returned {verdict!r}; a broken stamp must read 'edited'"]
-
-
 def selftest(quick=False):
     content = _content()
     reg = registry()
     fails = []
-    carried = []
 
     def expect(label, got, want):
         line = f"  control {label}: got {got!r}, expected {want!r}"
@@ -347,6 +322,7 @@ def selftest(quick=False):
                 prelook = variant("prelook", f"{q}look{q}: {q}{own}{q}, ", "")
                 other = variant("other-carrier", f"{q}carrier{q}: {q}{cid}{q}", f"{q}carrier{q}: {q}pptx-explainer{q}")
                 listy = variant("list-stamp", _stamp.HTML_META.search(text).group(1), "[1]")
+                nolook = variant("null-look", f"{q}look{q}: {q}{own}{q}", f"{q}look{q}: null")
                 label = lambda p: _look(rmod, cid, p, None, None)[1].get("look")  # noqa: E731
                 expect(f"{cid} pre-look stamp -> plain, not look.json's article/grid; no output -> look.json",
                        (label(prelook), label(tmp / "absent.html")), ("plain", "article/grid"))
@@ -356,6 +332,8 @@ def selftest(quick=False):
                 except Exception as e:  # noqa: BLE001 — the defect this guards: a crash out of build
                     got = ("raised", type(e).__name__)
                 expect(f"{cid} a non-object stamp falls back to look.json and says so", got, ("article/grid", True))
+                expect(f"{cid} a stamp whose look is null falls back to look.json and says so",
+                       (label(nolook), "names no look" in _look(rmod, cid, nolook, None, None)[2]), ("article/grid", True))
                 alt.write_text(json.dumps({"look": "plain"}), encoding="utf-8")
                 try:
                     named = _look(rmod, cid, tmp / "absent.html", "article", "grid")[1].get("look")
@@ -371,9 +349,6 @@ def selftest(quick=False):
             else:
                 okn, _ = build(cid, SAMPLE, tmp / f"nolook-{cid}{suf}", look="article")
                 expect(f"{cid} has no looks -> --look refused", okn, False)
-        c_lines, c_fails = _carried_probes(tmp)
-        carried += c_lines
-        fails += c_fails
         if not quick:
             for cid in sorted(folders & set(reg)):
                 tdir = ROOT / cid / "tests"
@@ -388,10 +363,7 @@ def selftest(quick=False):
         shutil.rmtree(tmp, ignore_errors=True)
     for f in fails:
         print(f"FAIL - {f}")
-    for c in carried:
-        print(f"CARRIED - {c}")
-    print("selftest: " + ("ALL PASS" if not fails else f"{len(fails)} FAIL") + (" (quick: unit tests skipped)" if quick else "")
-          + (f"; {len(carried)} carried open item(s), CARRIED lines above" if carried else ""))
+    print("selftest: " + ("ALL PASS" if not fails else f"{len(fails)} FAIL") + (" (quick: unit tests skipped)" if quick else ""))
     return not fails
 
 
@@ -424,11 +396,19 @@ def _tamper_cases(suf):
             prs.core_properties.comments = "使用者在檔案總管改了註解"
             prs.save(str(p))
 
+        def comments(text):
+            def f(p):
+                prs = Presentation(str(p))
+                prs.core_properties.comments = text
+                prs.save(str(p))
+            return f
+
         def resave(p):
             Presentation(str(p)).save(str(p))
 
         return [("text edit", text_edit), ("core-only edit", core_edit), ("stamp field edit", field_edit),
-                ("broken stamp", broken_stamp), ("no-op resave", resave)]
+                ("broken stamp", broken_stamp), ("list stamp", comments("[1]")), ("null stamp", comments("null")),
+                ("no-op resave", resave)]
 
     def html_sub(old, new):
         def f(p):
@@ -441,12 +421,19 @@ def _tamper_cases(suf):
         p.write_text(t.replace("&quot;carrier&quot;: &quot;html-explainer&quot;", "&quot;carrier&quot;: &quot;forged&quot;", 1),
                      encoding="utf-8", newline="\n")
 
+    def stamp_text(text):
+        def f(p):
+            t = p.read_text(encoding="utf-8")
+            p.write_text(_stamp.HTML_META.sub(f'<meta name="carrier-stamp" content="{text}">', t, count=1),
+                         encoding="utf-8", newline="\n")
+        return f
+
     def crlf(p):
         p.write_bytes(p.read_bytes().replace(b"\n", b"\r\n"))
 
     return [("text edit", html_sub("</main>", "<p>手改</p></main>")), ("stamp field edit", field_edit),
             ("broken stamp", html_sub('<meta name="carrier-stamp" content="{', '<meta name="carrier-stamp" content="{x')),
-            ("no-op resave", crlf)]
+            ("list stamp", stamp_text("[1]")), ("null stamp", stamp_text("null")), ("no-op resave", crlf)]
 
 
 def main(argv=None):

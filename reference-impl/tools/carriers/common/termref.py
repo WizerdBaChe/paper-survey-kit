@@ -32,7 +32,7 @@ from pathlib import Path
 LEXQ_DIR = Path(__file__).resolve().parents[2] / "lexical-authorities"
 DERIVED_LAYER = "L3"
 CHECK_LAYERS = ("L1", "L2")
-_MARKUP = re.compile(r"\[\[[grs]:")
+_MARKUP = re.compile(r"\[\[[grsm]:")
 _TEX = re.compile(r"\$[^$]+\$")  # the course-notes store's own formula span (lexicon.py strip_tex), newlines included
 _KEYLIKE = re.compile(r"^[a-z][a-z0-9-]*:\S")
 
@@ -114,7 +114,7 @@ def resolve(content, registry=None):
                     notes.append(f"INFO termref: {where}: {key} has no definition; the row's own gloss is kept")
                 continue
             if _MARKUP.search(definition):
-                errors.append(f"termref: {where}: {key} definition carries carrier markup ([[g:/r:/s:); fix the store entry")
+                errors.append(f"termref: {where}: {key} definition carries carrier markup ([[g:/r:/s:/m:); fix the store entry")
                 continue
             own = g.get("gloss")
             dropped = sum(1 for d in v.get("detail") or [] if d.get("text") and _TEX.search(d["text"]))

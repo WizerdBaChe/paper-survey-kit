@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant" data-page-class="document-short">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone squeeze control: cards</title>
+<!-- Control for defect_squeezed_text_block at phone width (2026-12-22): the same two tables as one card per row: 0 squeezed. The 1 x 1 px screen-reader line and the tall vertical-writing line are
+     no squeezed column either and must not be counted. -->
+<style>
+  body { margin: 0; font: 16px/1.6 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #999; padding: 4px 8px; text-align: left; vertical-align: top; }
+  @media (max-width: 600px) {
+    table, tbody, tr, td { display: block; }
+    thead { display: none; }
+    tr { border: 1px solid #999; margin: 0 0 12px; padding: 8px 12px; }
+    td { border: 0; }
+    td::before { content: attr(data-label) '：'; color: #666; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .v { writing-mode: vertical-rl; height: 320px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>手機寬度對照：每列一張小卡</h1>
+  <p>同一張五欄的表格，手機上改成每列一張小卡，長句子有整張卡的寬度可以用。</p>
+  <div class="scroll"><table><thead><tr><th>元件</th><th>用途</th><th>電壓</th><th>說明</th><th>來源</th></tr></thead><tbody><tr><td data-label="元件">RMQW</td><td data-label="用途">只發綠光</td><td data-label="電壓">2.4 V</td><td data-label="說明">綠光元件的效率只有藍光的三分之一，原因是銦含量高時晶格不合</td><td data-label="來源">第三章第二節</td></tr><tr><td data-label="元件">SQW</td><td data-label="用途">發藍光</td><td data-label="電壓">2.8 V</td><td data-label="說明">效率最高</td><td data-label="來源">第三章第二節</td></tr></tbody></table></div>
+  <details><summary>收起來的表格</summary>
+  <div class="scroll"><table><thead><tr><th>元件</th><th>用途</th><th>電壓</th><th>說明</th><th>來源</th></tr></thead><tbody><tr><td data-label="元件">RMQW</td><td data-label="用途">只發綠光</td><td data-label="電壓">2.4 V</td><td data-label="說明">綠光元件的效率只有藍光的三分之一，原因是銦含量高時晶格不合</td><td data-label="來源">第三章第二節</td></tr></tbody></table></div></details>
+  <p class="sr">這一行只給螢幕報讀器念，畫面上看不到，不能算成被擠窄的文字欄位。</p>
+  <p class="v">直排的長句子本來就只有一個字寬，不算被擠窄，檢查必須放過它。</p>
+</main>
+</body>
+</html>

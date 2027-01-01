@@ -126,6 +126,23 @@ Flag, with a locator, when present:
 
 None of these is a verdict by itself; each lowers what the table may say.
 
+## Does the paper agree with itself?
+
+The table audits claims one at a time, so two figures that contradict each other pass it.
+At `full` depth, and at any depth when a number from this paper will be used (a design input,
+a baseline, a comparison row), ask kinds 1, 2 and 4 of
+`~/.claude/references/writing-norms/self-consistency.md` over the whole paper: recompute the
+headline number from its own figure, and read both sides of each comparison at one operating
+point. The audit does this itself, in chat mode too. Where a mismatch goes:
+
+- it touches a claim row → one sentence in that row's `notes`; the row stays at `withhold` while
+  the mismatch has no explanation, and `missing` names what would explain it;
+- it touches no row → one line under the claim table in `analysis.md` (chat mode: in the reply),
+  and the number concerned is not used as an input until it is explained.
+
+It is reported as "these two do not match", never as a judgement of the authors. Nothing found is
+said too, with how many numbers were recomputed.
+
 ## Row budget
 
 `full` depth: 2–5 claims. `standard`: ≤ 3. `triage`: C1 only, verdict may

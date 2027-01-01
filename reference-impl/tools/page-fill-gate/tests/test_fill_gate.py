@@ -16,6 +16,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import fill_gate  # noqa: E402
+import page_browser  # noqa: E402 (fill_gate put hooks/_lib on the path)
 
 REG = fill_gate.load_registry()
 
@@ -398,7 +399,7 @@ def check_filters_are_load_bearing():
     cases = {n: v for n, v in CONSIST.items() if n.startswith("C2 svg") or n.startswith("C2 one em") or n.startswith("C2 weight only")}
     out = []
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = page_browser.launch(pw)
         try:
             for name, (css, body, _, _) in cases.items():
                 pg = b.new_page(viewport={"width": 1707, "height": 830})
@@ -723,7 +724,7 @@ def check_promoted_first():
     groups = "".join(f"<p class='c{i}' style='font-size:20px'>a</p><p class='c{i}' style='font-size:30px'>b</p><p class='c{i}' style='font-size:20px'>c</p>" for i in range(45))
     groups += "<h2 class='zz' style='font-size:20px'>a</h2><h2 class='zz' style='font-size:30px'>b</h2>"
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = page_browser.launch(pw)
         try:
             pg = b.new_page(viewport={"width": 1707, "height": 830})
             pg.set_content(BASE.format(attr="", title="cut", css="", body=groups))
@@ -932,7 +933,11 @@ def main() -> int:
     failures += check_unitless_line_height_inherits()
     failures += check_width_status_paths()
     failures += check_phone_verdict()
+    failures += check_phone_squeeze_verdict()
+    failures += check_phone_squeeze_rows()
     failures += check_phone_settle_and_workers()
+    failures += check_phone_lays_out_skipped_sections()
+    failures += check_phone_sheet_that_did_not_arrive()
     print("\n".join(failures) if failures else "test_fill_gate: PASS (all classes two-sided, controls fired)")
     return 1 if failures else 0
 
@@ -994,7 +999,7 @@ def check_phone_settle_and_workers():
     real_settle, real_bound = fill_gate.settle, fill_gate.FONTS_WAIT_MS
     try:
         with sync_playwright() as pw:
-            b = pw.chromium.launch()
+            b = page_browser.launch(pw)
             good = fill_gate.phone_rows(b, [url + "?good"], REG, controls=False)[0]["overflow_px"]
             fill_gate.settle = lambda page: (page.wait_for_timeout(150), "loaded")[1]
             try:
@@ -1031,6 +1036,176 @@ def check_phone_settle_and_workers():
     return out
 
 
+def check_phone_lays_out_skipped_sections():
+    """Rung 0, two-sided on the VALUE: overflow inside a content-visibility:auto section is read only because REVEAL_JS lays
+    the section out. (1) with the reveal switched off (the build before 2026-12-22) the bad fixture reads <= tolerance and
+    the calibration refuses to rule; with it, > 300 px. (2) An unclipped overflow beside the skipped section still says
+    "scrolls sideways". (3) A section whose author wrote content-visibility:auto !important inline is laid out too."""
+    out = []
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("SKIP phone skipped sections: playwright missing"); return out
+    tol, real = REG["defect_page_overflow"]["tolerance_px"], fill_gate.REVEAL_JS
+    bad = str(fill_gate.FIXTURES / "known-bad-skipped-overflow.html")
+    with sync_playwright() as pw:
+        b = page_browser.launch(pw)
+        try:
+            new = fill_gate.phone_rows(b, [bad], REG, controls=False)[0]
+            fill_gate.REVEAL_JS = "() => 0"
+            try:
+                old = fill_gate.phone_rows(b, [bad], REG, controls=False)[0]
+                refused = ""
+                try:
+                    fill_gate.phone_rows(b, [], REG, controls=True)
+                except RuntimeError as exc:
+                    refused = str(exc)
+            finally:
+                fill_gate.REVEAL_JS = real
+            ok1 = (new["overflow_px"] > 300 and new["overflow_as_is_px"] <= tol and old["overflow_px"] is not None
+                   and old["overflow_px"] <= tol and "phone-skipped-bad" in refused and "cut off" in new["reasons"][0])
+            print(f"{'ok  ' if ok1 else 'MISS'} phone skipped section: laid out {new['overflow_px']}px, as the browser clips it "
+                  f"{new['overflow_as_is_px']}px, without the reveal {old['overflow_px']}px and calibration says: {refused[:60]}")
+            if not ok1:
+                out.append(f"skipped section: laid out {new['overflow_px']}, clipped {new['overflow_as_is_px']}, no reveal {old['overflow_px']}, refusal '{refused[:80]}', {new['reasons']}")
+            pg = b.new_page(viewport={"width": 375, "height": 812})
+            text = pathlib.Path(bad).read_text(encoding="utf-8")
+            pg.set_content(text.replace("<section>", "<section style='content-visibility:auto !important;color:red'>", 1)
+                           .replace("</main>", "<div style='width:700px'>wide</div></main>", 1))
+            pg.evaluate(real)
+            meas = pg.evaluate(fill_gate.PHONE_JS, {"w": 375, "tol": tol})
+            why = fill_gate.phone_verdict({**meas, "unloaded": []}, REG)["reasons"][0]
+            ok2 = meas["overAsIs"] > 300 and meas["over"] > meas["overAsIs"] and "scrolls sideways" in why
+            print(f"{'ok  ' if ok2 else 'MISS'} phone overflow outside the section: {meas['overAsIs']}px as is, {meas['over']}px laid out -> {why[:40]}")
+            if not ok2:
+                out.append(f"unclipped overflow: {meas['overAsIs']} / {meas['over']} -> {why}")
+            shown = pg.evaluate("() => [...document.querySelectorAll('section, [hidden]')].map(e => getComputedStyle(e).contentVisibility)")
+            ok3 = shown == ["visible", "visible"]
+            if not ok3:
+                out.append(f"after the reveal every section must be laid out, got {shown}")
+        finally:
+            b.close()
+    return out
+
+
+def _serve_flaky_sheet():
+    """Loopback server for one page whose sheet hides a 900 px table's overflow (`.box{overflow-x:auto}`). /page.html?<how>
+    links /a.css?<how>; `ok` answers it, `reset` closes the socket, `404` answers 404, `once` fails the first request only,
+    `wide` answers it but the page also carries a bare 900 px table; `outside` links a sheet on a host the gate blocks.
+    `moved` is redirected to a sheet that answers 404; `reset#v2` is asked for with a fragment; `import` links a good sheet that
+    imports the reset one; `print` also links a print sheet and an alternate one that answer 404; `retry` asks again when the
+    first request failed; `defer` is a print sheet its load handler switches on, reset; `preload` the same with a
+    preload link (`preload-js`: its handler set from a script); `both`
+    links its only sheet as rel="preload stylesheet", reset; `stay` loses its sheet and then asks for a page that is redirected to a 204; `print-import` has a print and an alternate
+    sheet that import a 404; `odd` holds an @import that is no URL and an SVG <link>; `shared-bad` and `shared-good` link one and
+    the same URL, reset for the first page only. `srv.asked` counts the requests; a pass that wants its first ones to fail clears it."""
+    import http.server
+    import socket
+    import struct
+    import threading
+    asked: dict[str, int] = {}
+    table = '<table style="width:900px"><tr><td>x</td></tr></table>'
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            path, _, how = self.path.partition("?")
+            asked[self.path] = asked.get(self.path, 0) + 1
+            if path == "/a.css" and how == "moved":
+                self.send_response(302); self.send_header("Location", "/a.css?404"); self.send_header("Content-Length", "0"); self.end_headers(); return
+            if path == "/a.css" and (how in ("reset", "imported", "defer", "preload", "preload-js", "both", "stay") or (how in ("once", "retry") and asked[self.path] == 1)
+                                     or (how == "shared" and "shared-bad" in (self.headers.get("Referer") or ""))):
+                self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii" if sys.platform != "win32" else "hh", 1, 0))
+                self.connection.close(); return
+            if path == "/a.css":
+                body, ct, status = b".box{overflow-x:auto}", "text/css", 404 if how == "404" else 200
+            elif path == "/nothing":
+                self.send_response(204 if how else 302)
+                if not how:
+                    self.send_header("Location", "/nothing?204"); self.send_header("Content-Length", "0")
+                self.end_headers(); return
+            elif path == "/import.css":
+                body, ct, status = b'@import "/a.css?%s";' % (how or "imported").encode(), "text/css", 200
+            else:
+                extra = {"wide": table, "odd": '<style>@import "http://[x";</style><svg><link rel="stylesheet" href="/nope.css"/></svg>'}.get(how, "")
+                link = {"outside": '<link rel="stylesheet" href="https://example.invalid/f.css">',
+                        "print": '<link rel="stylesheet" media="print" href="/a.css?404"><link rel="alternate stylesheet" title="x" href="/a.css?404">',
+                        "print-import": '<link rel="stylesheet" media="print" href="/import.css?404"><link rel="alternate stylesheet" title="x" href="/import.css?404">',
+                        "preload": '<link rel="preload" as="style" href="/a.css?preload" onload="this.rel=&quot;stylesheet&quot;">',
+                        "preload-js": '<script>{ const l = document.createElement("link"); l.rel = "preload"; l.as = "style"; l.href = "/a.css?preload-js";'
+                                      ' l.onload = () => { l.rel = "stylesheet" }; document.head.append(l) }</script>',
+                        "stay": '<script>addEventListener("load", () => { location.href = "/nothing" })</script>'}.get(how, "")
+                again = "const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = this.href; document.head.append(l)"
+                main = {"import": "/import.css", "frag": "/a.css?reset#v2", "shared-bad": "/a.css?shared", "shared-good": "/a.css?shared", "preload": "/a.css?ok", "preload-js": "/a.css?ok"}.get(how, f"/a.css?{how}")
+                body = (f'<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">{link}'
+                        f'<link rel="{'preload stylesheet" as="style' if how == "both" else "stylesheet"}" href="{main}"{f' onerror="{again}"' if how == "retry" else ""}{' media="print" onload="this.media=&quot;all&quot;"' if how == "defer" else ""}></head><body><div class="box">{table}</div>{extra}</body></html>').encode()
+                ct, status = "text/html", 200
+            self.send_response(status); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(body))); self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.handle_error = lambda *a: None
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    srv.asked = asked
+    return srv
+
+
+def check_phone_sheet_that_did_not_arrive():
+    """Rung 0, two-sided (PersonalSite 2026-12-02 and 12-15: a sheet lost to a network change read as a page 10 px too wide).
+    A stylesheet reset on the wire or answered 404 makes the row not measurable, never a width; the same page with its sheet
+    measures 0 px, a real 900 px table beside it still overflows, and a sheet on a host the gate itself blocks rules nothing out.
+    The old build is swapped in (no watcher) and must read a width on the reset page, or this control proves nothing."""
+    out = []
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("SKIP phone lost sheet: playwright missing"); return out
+    srv = _serve_flaky_sheet()
+    url = f"http://127.0.0.1:{srv.server_address[1]}/page.html?"
+    real = fill_gate.watch_sheets
+    try:
+        with sync_playwright() as pw:
+            b = page_browser.launch(pw)
+            lost = ("reset", "404", "moved", "frag", "import", "defer", "preload", "preload-js", "both", "stay", "shared-bad")
+            fine = ("ok", "outside", "print", "print-import", "odd", "retry", "shared-good")
+            names = ("ok", "reset", "404", "wide", "outside", "once", "moved", "print", "frag", "retry", "import", "print-import", "defer", "preload", "preload-js",
+                     "both", "stay", "odd", "shared-bad", "shared-good")
+            for workers in (1, 3):
+                srv.asked.clear()   # `once` and `retry` fail on the first request of each pass
+                # at workers=1 every page shares one tab, so a page that has its sheet follows one that lost it
+                rows = {n: r for n, r in zip(names, fill_gate.phone_rows(b, [url + n for n in names], REG, controls=False, workers=workers))}
+                got = {n: (r["measurable"], r["status"], r["overflow_px"]) for n, r in rows.items()}
+                ok = (all(got[n] == (True, "PASS", 0) for n in fine) and got["wide"][0] and (got["wide"][2] or 0) > 300
+                      and all(got[n] == (False, "WARN", None) and rows[n]["scroll_width"] is None and rows[n]["overflow_as_is_px"] is None
+                              and not rows[n]["culprits"] and "did not load" in rows[n]["reasons"][0] for n in lost))
+                again = fill_gate.phone_rows(b, [url + "once"], REG, controls=False)[0]
+                ok = ok and got["once"][0] is False and again["measurable"] and again["overflow_px"] == 0
+                print(f"{'ok  ' if ok else 'MISS'} phone lost sheet (workers={workers}): {got}")
+                if not ok:
+                    out.append(f"lost sheet, workers={workers}: {got}, second reading of `once` {again['measurable']} {again['overflow_px']}")
+            dotted = url.replace("/page.html", "/./page.html")   # the browser's own spelling of a URL is not the caller's
+            same = [r["measurable"] for r in fill_gate.phone_rows(b, [dotted + "reset", url + "reset#s"], REG, controls=False)]
+            deck = fill_gate.phone_rows(b, [url + "reset"], REG, forced_class="deck", controls=False)[0]
+            ok = same == [False, False] and (deck["measurable"], deck["status"]) == (True, "PASS")
+            print(f"{'ok  ' if ok else 'MISS'} phone lost sheet: only another #fragment {same}, a fixed-size class {deck['status']} measurable={deck['measurable']}")
+            if not ok:
+                out.append(f"lost sheet: same document {same}, fixed-size class {deck['status']} {deck['measurable']}")
+            fill_gate.watch_sheets = lambda page: {}
+            try:
+                old = fill_gate.phone_rows(b, [url + "reset"], REG, controls=False)[0]
+            finally:
+                fill_gate.watch_sheets = real
+            ok = old["measurable"] and (old["overflow_px"] or 0) > 300
+            print(f"{'ok  ' if ok else 'MISS'} phone lost sheet, old build: reads {old['overflow_px']}px as a real width")
+            if not ok:
+                out.append(f"lost sheet: without the watcher the reset page must read as too wide, got {old['measurable']} {old['overflow_px']}")
+            b.close()
+    finally:
+        srv.shutdown(); srv.server_close()
+    return out
+
+
 def check_phone_verdict():
     """Rung 1 over phone_verdict's branch table (pure, no browser): exempt mode, exempt class, stylesheet not loaded,
     no viewport tag, overflow at the tolerance edge and one past it, under both severities. The asserted value is the
@@ -1048,6 +1223,10 @@ def check_phone_verdict():
             ("no viewport tag", {"vpMeta": None, "over": 606}, "WARN", "viewport"),
             ("at tolerance", {"over": tol}, "PASS", ""),
             ("one past tolerance", {"over": tol + 1, "sw": 375 + tol + 1}, sev, "scrolls sideways"),
+            ("cut off by its section", {"over": 68, "overAsIs": 0, "sw": 443}, sev, "cut off"),
+            ("cut off, and the page scrolls too", {"over": 68, "overAsIs": 20, "sw": 443}, sev, "20px of it scrolls, the rest is cut off"),
+            ("only once a folded block is open", {"over": 542, "sw": 917, "folded": True}, sev, "once a folded <details> is opened, page scrolls"),
+            ("folded blocks unread", {"foldedError": "boom"}, "WARN", "folded <details> NOT measured at phone width: boom"),
             ("named culprit", {"over": 542, "sw": 917, "culprits": [{"sel": "table", "w": 900, "right": 916}]}, sev, "table 900px"),
         ]
         for name, delta, want, why in cases:
@@ -1058,6 +1237,160 @@ def check_phone_verdict():
             print(f"{'ok  ' if ok else 'MISS'} phone {sev} {name:24s} want {want:4s} got {v['status']:4s}")
             if not ok:
                 out.append(f"phone_verdict {sev} {name}: want {want} with '{why}', got {v['status']} '{text}'")
+    return out
+
+
+def check_phone_squeeze_verdict():
+    """Rung 1 over phone_squeeze_verdict's branch table (pure): what is not ruled on reads None, never PASS; the severity comes
+    from the registry; a check that gave no value says so. Then the fold: status and reasons move, width_status does not."""
+    import copy
+    out = []
+    hit = {"blocks": 5, "squeezed": 2, "narrowest": 3.1, "items": [{"sel": "td", "text": "abc", "em": 3.1, "h": 393}]}
+    clean = {"blocks": 5, "squeezed": 0, "narrowest": None, "items": []}
+    base = {"over": 0, "unloaded": [], "vpMeta": "width=device-width", "textSqueeze": hit}
+    for sev in ("WARN", "FAIL"):
+        reg = copy.deepcopy(REG); reg["defect_squeezed_text_block"]["severity"] = sev
+        bare = copy.deepcopy(reg); del bare["defect_squeezed_text_block"]
+        for name, delta, cls, r, want, why in [
+                ("squeezed", {}, "document-short", reg, sev, "td 'abc' 3.1 em x 393px"),
+                ("squeezed on a page that also overflows", {"over": 500}, "document-short", reg, sev, "2 text block(s)"),
+                ("nothing squeezed", {"textSqueeze": clean}, "document-short", reg, "PASS", ""),
+                ("no long text on screen", {"textSqueeze": {**clean, "blocks": 0}}, "document-short", reg, None, ""),
+                ("no value", {"textSqueeze": None, "squeezeError": "boom"}, "document-short", reg, "WARN", "NOT measured at phone width: boom"),
+                ("fixed-size class", {}, "deck", reg, None, ""), ("stylesheet lost", {"unloaded": ["/a.css"]}, "document-short", reg, None, ""),
+                ("no viewport tag", {"vpMeta": None}, "document-short", reg, None, ""), ("no registry row", {}, "document-short", bare, None, "")]:
+            v = fill_gate.phone_squeeze_verdict({**base, **delta}, r, cls)
+            ok = v["status"] == want and why in " ".join(v["reasons"]) and bool(v["reasons"]) == bool(why)
+            print(f"{'ok  ' if ok else 'MISS'} phone squeeze {sev} {name:40s} want {want} got {v['status']}")
+            if not ok:
+                out.append(f"phone_squeeze_verdict {sev} {name}: want {want} with '{why}', got {v}")
+    for was, sq, want in [("PASS", "WARN", "WARN"), ("WARN", "WARN", "WARN"), ("FAIL", "WARN", "FAIL"), ("PASS", "FAIL", "FAIL")]:
+        r = fill_gate.fold_phone_squeeze([{"status": was, "width_status": was, "reasons": ["a"], "squeeze_status": sq, "squeeze_reasons": ["b"]}])[0]
+        if (r["status"], r["width_status"], r["reasons"]) != (want, was, ["a", "b"]):
+            out.append(f"fold {was}+{sq}: want {want} with width_status {was} and both reasons, got {r}")
+    return out
+
+
+def check_phone_squeeze_rows():
+    """Rung 0, two-sided on the VALUE, through both callers. (1) phone_rows: the bad fixture reads 2 squeezed and keeps status PASS
+    (its callers read status as sideways scroll), gate_paths reads the same page WARN with width_status PASS. (2) Without the
+    opening of folded blocks the bad fixture reads 1 and each of the two controls that hold one refuses on its own. (3) The page is left as it was: folded blocks folded,
+    a shared name= back. (4) A squeeze check that throws leaves the overflow verdict standing. (5) The 1 x 1 px screen-reader
+    line of the good fixture is what the height filter keeps out: with the filter at < 1 the good page reads 1."""
+    out = []
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("SKIP phone squeeze rows: playwright missing"); return out
+    bad, good = (str(fill_gate.FIXTURES / f"known-{k}-phone-squeeze.html") for k in ("bad", "good"))
+    wide = str(fill_gate.FIXTURES / "known-bad-page-overflow.html")
+    real, unfolded = fill_gate.PHONE_SQUEEZE_JS, fill_gate.PHONE_UNFOLDED_JS
+
+    def swapped(js, fn, wide_js=unfolded):
+        fill_gate.PHONE_SQUEEZE_JS, fill_gate.PHONE_UNFOLDED_JS = js, wide_js
+        try:
+            return fn()
+        finally:
+            fill_gate.PHONE_SQUEEZE_JS, fill_gate.PHONE_UNFOLDED_JS = real, unfolded
+    with sync_playwright() as pw:
+        b = page_browser.launch(pw)
+        try:
+            rows = fill_gate.phone_rows(b, [bad, good], REG, controls=False)
+            got = [(r["status"], r["squeeze_status"], r["text_squeeze"]["squeezed"], r["reasons"]) for r in rows]
+            ok = got == [("PASS", "WARN", 2, []), ("PASS", "PASS", 0, [])]
+            print(f"{'ok  ' if ok else 'MISS'} phone_rows keeps the squeeze finding in its own keys: {got}")
+            if not ok:
+                out.append(f"phone_rows squeeze keys: {got}")
+            def without(js, was, now):
+                assert js.count(was) == 1, "the mutation did not apply"
+                return js.replace(was, now)
+            # not opening the block is not enough to blind the reader: Chrome 159 measures a closed block's boxes anyway (151
+            # does not, measured 2026-12-27), so the mutant also takes the folded content out of the layout
+            closed_js = without(without(real, "for (const turn of turns)", "for (const turn of [])"), "  let worst = read(arg);",
+                                "  document.querySelectorAll('details:not([open]) > :not(summary)').forEach(e => { e.style.display = 'none'; });"
+                                "\n  let worst = read(arg);")
+            # nothing opens the block, the overflow reading included: once opened, a folded block keeps its last layout and reads alike
+            closed = swapped(closed_js, lambda: fill_gate.phone_rows(b, [bad], REG, controls=False), fill_gate.PHONE_JS)[0]["text_squeeze"]["squeezed"]
+            def refusal(*names):   # calibration with these controls only: one control's refusal cannot hide behind another's
+                every, fill_gate.PHONE_CONTROLS = fill_gate.PHONE_CONTROLS, {n: fill_gate.PHONE_CONTROLS[n] for n in names}
+                try:
+                    swapped(closed_js, lambda: fill_gate.phone_rows(b, [], REG, controls=True), fill_gate.PHONE_JS)
+                except RuntimeError as exc:
+                    return str(exc)
+                finally:
+                    fill_gate.PHONE_CONTROLS = every
+                return ""
+            refused = [refusal("known-bad-phone-squeeze.html"), refusal("known-bad-folded-overflow.html")]
+            print(f"{'ok  ' if closed == 1 and all(refused) else 'MISS'} folded blocks left folded: reads {closed}, both controls refuse")
+            if closed != 1 or "phone-squeeze-bad" not in refused[0] or "phone-folded-bad" not in refused[1]:
+                out.append(f"folded blocks left folded: want 1 squeezed and two refusals, got {closed}, {[r[:80] for r in refused]}")
+            loose_js = real.replace("if (r.height <= 1) continue", "if (r.height < 1) continue")
+            assert loose_js != real, "the mutation did not apply"
+            loose = swapped(loose_js, lambda: fill_gate.phone_rows(b, [good], REG, controls=False))[0]["text_squeeze"]["squeezed"]
+            if loose != 1:
+                out.append(f"screen-reader line: want 1 squeezed without the filter, got {loose}")
+            folded_page = str(fill_gate.FIXTURES / "known-bad-folded-overflow.html")
+            seen = fill_gate.phone_rows(b, [folded_page], REG, controls=False)[0]
+            # the build before 2026-12-22: the folded page is all it reads
+            blind = swapped(real, lambda: fill_gate.phone_rows(b, [folded_page], REG, controls=False), fill_gate.PHONE_JS)[0]
+            print(f"{'ok  ' if seen['overflow_px'] > 300 and blind['overflow_px'] <= 1 else 'MISS'} wide table in a folded block: {seen['overflow_px']}px, without opening it {blind['overflow_px']}px")
+            if not (seen["overflow_px"] > 300 and "once a folded <details> is opened" in seen["reasons"][0] and "table 900px" in seen["reasons"][0]
+                    and blind["overflow_px"] <= 1):
+                out.append(f"folded overflow: {seen['overflow_px']} {seen['reasons']}, without opening {blind['overflow_px']}")
+            half = swapped(real, lambda: fill_gate.phone_rows(b, [folded_page], REG, controls=False), "() => { throw new Error('boom') }")[0]
+            if not (half["status"] == half["width_status"] == "WARN" and half["measurable"] and half["overflow_px"] <= 1 and "boom" in half["reasons"][0] and "boom" in half["folded_error"]):
+                out.append(f"a folded reading that throws must keep the first reading and warn: {half['status']}, {half['overflow_px']}, {half['reasons']}")
+            thrown = swapped("() => { throw new Error('boom') }", lambda: fill_gate.phone_rows(b, [wide], REG, controls=False))[0]
+            if not (thrown["overflow_px"] > 300 and "scrolls sideways" in thrown["reasons"][0] and thrown["squeeze_status"] == "WARN"
+                    and "boom" in thrown["squeeze_reasons"][0]):
+                out.append(f"a squeeze check that throws must leave the overflow verdict: {thrown['overflow_px']}, {thrown['reasons']}, {thrown['squeeze_reasons']}")
+            pg = b.new_page(viewport={"width": 375, "height": 812})
+            # what a reader can reach: (page, over with the check as shipped, mutation, over with it). A group never has two blocks open,
+            # its second block is read too, and a block that a toggle listener lays out is read after the listener
+            opts, unf = {"w": 375, "tol": 1}, fill_gate.PHONE_UNFOLDED_JS
+            pair = ("<meta name=viewport content='width=device-width'><body style='margin:0'><div style='display:flex'>" + 2 * "<details{}><summary>a</summary><div style='width:220px'>x</div></details>" + "</div>")
+            second = "<body style='margin:0'><details name=g><summary>a</summary>1</details><details name=g><summary>b</summary><div style='width:900px'>x</div></details>"
+            listens = ("<body style='margin:0'><details><summary>a</summary><div id=w style='width:900px'>x</div></details><script>document.querySelector('details')"
+                       ".addEventListener('toggle', e => { document.querySelector('#w').style.width = e.target.open ? '100px' : '900px'; })</script>")
+            accordion = ("<body style='margin:0'><details><summary>a</summary>1</details><details><summary>b</summary><div style='width:900px'>x</div></details><script>"
+                         "{ const all = [...document.querySelectorAll('details')]; for (const d of all) d.addEventListener('toggle', () => { if (d.open) for (const o of all) if (o !== d) o.open = false; }) }</script>")   # braces: the page is loaded twice in one tab
+            for what, html, want, js, mutant in [
+                    ("a block that the page's script folds again", accordion, "wide", without(unf, "for (const d of shut)", "for (const d of [])"), "fits"),
+                    ("two blocks of one group", pair.replace("{}", " name=g"), "fits", without(unf, "name ? seen.get(name) || 0 : 0", "(d.removeAttribute('name'), 0)"), "wide"),
+                    ("the second block of a group", second, "wide", without(unf, "for (const turn of turns)", "for (const turn of turns.slice(0, 1))"), "fits"),
+                    ("a toggle listener that fits the block", listens, "fits", without(unf, "    await settled();\n    const now", "    const now"), "wide")]:
+                read = []
+                for script in (unf, js):
+                    pg.set_content(html if "viewport" in html else "<meta name=viewport content='width=device-width'>" + html)
+                    read.append(pg.evaluate(script, opts)["over"])
+                got = ["wide" if n > 1 else "fits" for n in read]
+                print(f"{'ok  ' if got == [want, mutant] else 'MISS'} {what}: {read[0]}px, with the defect put back {read[1]}px")
+                if got != [want, mutant]:
+                    out.append(f"{what}: want {want} and, with the defect put back, {mutant}; got {read}")
+            pg.set_content("<details name=x><summary>a</summary>1</details><details name=x open><summary>b</summary>2</details>")
+            state = "() => [...document.querySelectorAll('details')].map(d => [d.open, d.getAttribute('name')])"
+            before = pg.evaluate(state); pg.evaluate(real, {"minChars": 20, "maxEm": 4}); after = pg.evaluate(state)
+            throws = without(real, "const now = read(arg);", "throw new Error('inside'); const now = 0;")
+            try:
+                pg.evaluate(throws, {"minChars": 20, "maxEm": 4}); out.append("the throwing mutant did not throw")
+            except Exception:
+                after = pg.evaluate(state) if after == before else after
+            print(f"{'ok  ' if before == after else 'MISS'} folded blocks restored: {after}; folded left folded reads {closed}, no height filter reads {loose}")
+            if before != after:
+                out.append(f"details state not restored: {before} -> {after}")
+        finally:
+            b.close()
+    row = fill_gate.gate_paths([bad], reg=REG, controls=False, phone="only")[0]
+    if not (row["status"] == "WARN" and row["width_status"] == "PASS" and "at phone width 2 text block(s)" in row["reasons"][0]):
+        out.append(f"gate_paths must show the finding as WARN and leave width_status: {row['status']} {row['width_status']} {row['reasons']}")
+    both = [r for r in fill_gate.gate_paths([bad], viewports=[(1707, 830)], reg=REG, controls=False, phone=True) if r.get("kind") == "phone"]
+    if [(r["status"], r["width_status"], len(r["reasons"])) for r in both] != [("WARN", "PASS", 1)]:
+        out.append(f"the desktop + phone run must fold the finding too: {[(r['status'], r['reasons']) for r in both]}")
+    import copy
+    bare = copy.deepcopy(REG); del bare["defect_squeezed_text_block"]
+    old = fill_gate.gate_paths([bad], viewports=[(1707, 830)], reg=bare, controls=True)
+    if [r["text_squeeze"]["squeezed"] >= 1 for r in old if r["control"] == "text-squeeze-bad"] != [True]:
+        out.append("a registry without the row must keep the desktop check on its defaults")
     return out
 
 
@@ -1074,7 +1407,7 @@ def check_restore():
              f"<div class='page' hidden><section class='slide'>{SLIDE}</section></div>")
     opts = {"asym": 0.15, "scope": ".slide", "maxScopes": 8, "backdrop": False}
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = page_browser.launch(pw)
         try:
             pg = b.new_page(viewport={"width": 1707, "height": 830})
             pg.set_content(page_html)
@@ -1234,6 +1567,19 @@ if pytest is not None:
 
     def test_phone_verdict_branch_table():
         assert check_phone_verdict() == []
+
+    def test_phone_squeeze_branch_table_and_fold():
+        assert check_phone_squeeze_verdict() == []
+
+    def test_phone_squeeze_rows():
+        pytest.importorskip("playwright")
+        assert check_phone_squeeze_rows() == []
+
+    def test_phone_lays_out_skipped_sections():
+        assert check_phone_lays_out_skipped_sections() == []
+
+    def test_phone_lost_sheet():
+        assert check_phone_sheet_that_did_not_arrive() == []
 
     def test_phone_waits_for_late_fonts_and_workers_keep_rows():
         pytest.importorskip("playwright")

@@ -112,6 +112,20 @@ packaging, materials); the generic and clinical sets follow.
 | Ray geometry / escape cone (light paths at interfaces) | refractive indices used and the critical angle that follows | angles measured from the normal or from the surface | parallel smooth faces trap rays at fixed angle; roughened or slanted faces are what let them out |
 | Current density vs distance (current crowding / spreading) | x origin (contact edge or chip centre) and length scale | y normalised to J at the edge or absolute | where the curve falls to 1/e and whether that matches the stated spreading length |
 | Performance vs year (efficacy, density or cost history) | log or linear y | stated trend line vs the slope of the plotted points (check the decades it spans) | which technologies are mixed on one curve, and lab record vs product |
+| Density of states × occupation (g(E), f(E) and their product) | which axis is energy (often vertical, to sit beside a band diagram) | dimension: square root (3D), steps (2D), spikes (1D), lines (0D) | the concentration is the AREA under the product, not the height of any curve |
+| Carrier concentration vs temperature | x-axis: T or 1000/T | where freeze-out, extrinsic and intrinsic regions meet | intrinsic slope is E_g/2k, not E_g/k |
+| Mobility vs temperature or doping | drift or Hall mobility; majority or minority carriers | which segment is lattice scattering and which is impurity scattering | total impurity count (N_A + N_D) or net doping on the x-axis |
+| Drift velocity vs electric field | both axes usually log: only the low-field straight part gives the mobility | saturation level and the field where it starts | a peak (intervalley transfer) or a monotonic rise |
+| Resistivity vs doping | n-type and p-type are two lines: which one is read | bends at high doping (mobility falls), so no single power law | units (Ω·cm) and temperature |
+| Charge, field and potential profiles (stacked) | the panels share one x-axis; which edges line up | sign convention of the field | which two charge areas are equal, and that the area under the field is the potential drop |
+| Snapshot profiles (one distribution at several times) | the time of each curve | area shrinking = recombination; area constant = transport only | peak shift = drift, broadening = diffusion |
+| Quantum-well levels and wavefunctions | wavefunction amplitude is drawn on the energy axis but has no energy unit | infinite or finite barrier (tails outside the well) | number of nodes gives the level index |
+| Unit cell, Miller plane, Brillouin zone | conventional or primitive cell | axis directions and origin; intercepts are inverted to get indices | real space or k space (the Brillouin zone is in k space) |
+| Small-signal equivalent circuit | the bias point it is linearised at | which elements change with bias | frequency range in which it holds |
+| Chromaticity diagram | 1931 (x, y) or 1976 (u′, v′) | white point and which gamut or locus is drawn | distance on the plot is not perceived colour difference (worst in 1931) |
+| Sensitivity and colour-matching curves (V(λ), cone response, x̄ȳz̄) | each curve normalised on its own or on a common scale | photopic or scotopic; observer (2° or 10°) | log or linear y |
+| Normalised dispersion (b–V diagram) | how V is defined (full or half thickness: a factor of two) | TE or TM, and which asymmetry parameter a each curve has | cut-off is where the curve meets b = 0 |
+| Measurement geometry sketch (Hall bar, integrating sphere) | directions of current, field and sensing contacts | which contact is the positive side of the measured voltage | which length or area enters the formula |
 | Bar chart (any) | baseline present? fair? | error bars: SD, SE, min-max, or none | y-axis origin (truncated?) |
 | Line chart (any) | log or linear; log-log hides a lot | extrapolated region drawn as if measured | markers = data, lines = fit or guide-to-eye? |
 | Table | units and normalisation | missing cells (why?) | bold = best? by whose criterion |

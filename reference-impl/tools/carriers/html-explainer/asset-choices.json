@@ -7,11 +7,11 @@
       "files": {
         "site.css": {
           "to": "vendor/site.css",
-          "base": "d368a5f79c"
+          "base": "a63eba2ffb"
         },
         "site.js": {
           "to": "vendor/site.js",
-          "base": "d368a5f79c"
+          "base": "a63eba2ffb"
         }
       },
       "test": "python -X utf8 ../build.py selftest",
@@ -62,7 +62,7 @@
       "files": {
         "odometer-counter.css": {
           "to": "vendor/odometer-counter.css",
-          "base": "d368a5f79c"
+          "base": "c3168a9508"
         },
         "odometer-counter.js": {
           "to": "vendor/odometer-counter.js",
@@ -71,6 +71,22 @@
       },
       "test": "python -X utf8 ../build.py selftest",
       "taken": "2026-12-18"
+    },
+    "highlighter-stroke": {
+      "source": "asset",
+      "mode": "sync",
+      "files": {
+        "highlighter-stroke.css": {
+          "to": "vendor/highlighter-stroke.css",
+          "base": "c3168a9508"
+        },
+        "highlighter-stroke.js": {
+          "to": "vendor/highlighter-stroke.js",
+          "base": "7aec3b96ae"
+        }
+      },
+      "test": "python -X utf8 ../build.py selftest",
+      "taken": "2026-12-22"
     }
   }
 }

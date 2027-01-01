@@ -3,7 +3,8 @@
 # deck_builder.py, taken 2026-09-02. Do not hand-edit: re-copy from the vault
 # when it changes (rules/office-deck-deliverables.md; hand-porting is the drift
 # source). render_story.py imports this module (the paper-distill twin was
-# archived 2026-09-19: it had no importer after the 2026-09-03 split).
+# archived 2026-09-19: it had no importer after the 2026-09-03 split). The code is still the 2026-09-02
+# copy; only the PowerPoint sample in this comment was brought to the vault's wording (2026-12-22).
 #
 # pptx-deck-builder — reusable python-pptx deck skeleton (AssetVault
 # pattern-template/python). Helper region below is VERBATIM-derived by script
@@ -21,10 +22,12 @@
 #   * per-page References strip cites LITERATURE only, omitted when empty
 #   * page numbers stamped by a post-pass from slide order — never hardcoded
 #
-# Verify visually via PowerPoint COM export (locale-named slide PNGs):
+# Verify visually via PowerPoint COM export (locale-named slide PNGs). Never a bare Quit(): it closes every
+# deck the user has open, unsaved edits included. A PowerPoint only programs use is hidden and empty:
 #   $pp = New-Object -ComObject PowerPoint.Application
 #   $p = $pp.Presentations.Open($pptx, $true, $false, $false)
-#   $p.SaveAs($outDir, 18); $p.Close(); $pp.Quit()
+#   $p.SaveAs($outDir, 18); $p.Close()
+#   if ($pp.Visible -eq 0 -and $pp.Presentations.Count -eq 0) { $pp.Quit() }
 import re
 import sys
 import zipfile

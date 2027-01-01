@@ -1,0 +1,47 @@
+/* highlighter-stroke: a marker-pen highlight behind a phrase. Static it is just a highlight;
+   with highlighter-stroke.js the stroke is drawn left to right when the phrase scrolls into
+   view. The pen tip is uneven (soft start, darker body, faint tail) and each line of a
+   wrapped phrase gets its own stroke (box-decoration-break: clone).
+   No script, print, or reduced motion: the highlight is simply there. */
+.hl-stroke {
+  --hl-color: 255 214 92;        /* r g b of the ink */
+  --hl-alpha: .8;
+  --hl-h: 62%;                   /* stroke thickness, share of the line box */
+  --hl-y: 80%;                   /* vertical position of the stroke */
+  --hl-dur: .85s;
+  --hl-delay: 0s;
+  --hl-w: 100%;
+  color: inherit;
+  background-color: transparent;
+  background-image: linear-gradient(100deg,
+    rgb(var(--hl-color) / 0) 0,
+    rgb(var(--hl-color) / calc(var(--hl-alpha) * .7)) 1.5%,
+    rgb(var(--hl-color) / var(--hl-alpha)) 8% 92%,
+    rgb(var(--hl-color) / calc(var(--hl-alpha) * .55)) 98.5%,
+    rgb(var(--hl-color) / 0) 100%);
+  background-repeat: no-repeat;
+  background-size: var(--hl-w) var(--hl-h);
+  background-position: 0 var(--hl-y);
+  padding: 0 .14em;
+  margin: 0 -.14em;
+  border-radius: .35em .2em .4em .25em;
+  -webkit-box-decoration-break: clone;
+          box-decoration-break: clone;
+  -webkit-print-color-adjust: exact;   /* a browser drops background ink from paper unless asked to keep it */
+          print-color-adjust: exact;
+}
+.hl-stroke--pink  { --hl-color: 247 170 186; }
+.hl-stroke--green { --hl-color: 176 218 160; }
+.hl-stroke--blue  { --hl-color: 168 200 236; }
+.hl-stroke--under { --hl-h: 32%; --hl-y: 96%; }
+
+html.hl-armed .hl-stroke { transition: background-size var(--hl-dur) cubic-bezier(.55, .05, .25, 1) var(--hl-delay); }
+html.hl-armed .hl-stroke:not(.is-drawn) { --hl-w: 0%; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.hl-armed .hl-stroke { transition: none; }
+}
+@media print {
+  /* the :not() keeps this as strong as the rule that hides a stroke nobody has scrolled to yet */
+  html.hl-armed .hl-stroke, html.hl-armed .hl-stroke:not(.is-drawn) { --hl-w: 100%; transition: none; }
+}

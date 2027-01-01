@@ -73,7 +73,7 @@
     "block": {
       "oneOf": [
         {"type": "object", "required": ["type", "text"], "additionalProperties": false,
-         "description": "a paragraph a reader reads through: planned and checked per ~/.claude/references/writing-norms/paragraph-plan.md; its claims stay in reach per ~/.claude/references/writing-norms/claim-reach.md",
+         "description": "a paragraph a reader reads through: planned and checked per ~/.claude/references/writing-norms/paragraph-plan.md (not shipped); its claims stay in reach per ~/.claude/references/writing-norms/claim-reach.md",
          "properties": {"type": {"const": "para"}, "text": {"type": "string", "minLength": 1}}},
         {"type": "object", "required": ["type", "items"], "additionalProperties": false,
          "properties": {"type": {"const": "bullets"}, "items": {"type": "array", "minItems": 1, "items": {"type": "string"}}}},

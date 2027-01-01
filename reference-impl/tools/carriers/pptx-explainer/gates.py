@@ -24,7 +24,7 @@ from pptx.util import Inches
 
 HERE = Path(__file__).resolve().parent
 DECLARATION = "這頁回答"            # the phrase render.py writes into every slide's notes
-MARKER = re.compile(r"\[\[[grs]:")  # the inline-markup grammar only; a literal "[[" in prose is legitimate
+MARKER = re.compile(r"\[\[[grsm]:")  # the inline-markup grammar only; a literal "[[" in prose is legitimate
 EMU = 914400
 TOL = int(0.012 * EMU)              # geometry tolerance (in), well under the 0.06 in smallest deliberate gap
 _RENDER = None

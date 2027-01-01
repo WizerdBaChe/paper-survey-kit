@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant" data-page-class="document-short">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone overflow control: wide table in a folded block</title>
+<!-- Control for defect_page_overflow (2026-12-22): the page fits 375 px while the block is folded and runs past the screen the
+     moment a reader opens it. scrollWidth of the folded page reads 375, so the block has to be opened for the measurement. -->
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.6; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+  table { border-collapse: collapse; width: 900px; }
+  td { border: 1px solid #999; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>手機寬度對照：收合區塊裡的寬表格</h1>
+  <p>答案收起來的時候，整頁剛好一個手機寬。一打開，裡面固定 900 px 寬的表格就把整頁撐寬，閘門必須看得到。</p>
+  <details><summary>看答案</summary>
+  <table><tr><td>欄位一</td><td>欄位二</td><td>欄位三</td><td>欄位四</td><td>欄位五</td><td>欄位六</td></tr></table>
+  </details>
+</main>
+</body>
+</html>

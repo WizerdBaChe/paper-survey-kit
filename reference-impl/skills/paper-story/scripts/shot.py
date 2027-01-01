@@ -13,13 +13,16 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+sys.path.append(str(Path(__file__).resolve().parents[3] / "hooks" / "_lib"))
+import page_browser  # noqa: E402
+
 
 def main(html, out_dir, prefix, selectors):
     html = Path(html).resolve()
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = page_browser.launch(p)
         pg = b.new_page(viewport={"width": 1707, "height": 830})
         pg.goto(html.as_uri())
         pg.wait_for_load_state("networkidle")

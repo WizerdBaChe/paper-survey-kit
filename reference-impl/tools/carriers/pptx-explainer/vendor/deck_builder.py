@@ -14,10 +14,12 @@
 #   * per-page References strip cites LITERATURE only, omitted when empty
 #   * page numbers stamped by a post-pass from slide order — never hardcoded
 #
-# Verify visually via PowerPoint COM export (locale-named slide PNGs):
+# Verify visually via PowerPoint COM export (locale-named slide PNGs). Never a bare Quit(): it closes every
+# deck the user has open, unsaved edits included. A PowerPoint only programs use is hidden and empty:
 #   $pp = New-Object -ComObject PowerPoint.Application
 #   $p = $pp.Presentations.Open($pptx, $true, $false, $false)
-#   $p.SaveAs($outDir, 18); $p.Close(); $pp.Quit()
+#   $p.SaveAs($outDir, 18); $p.Close()
+#   if ($pp.Visible -eq 0 -and $pp.Presentations.Count -eq 0) { $pp.Quit() }
 import re
 import sys
 import zipfile

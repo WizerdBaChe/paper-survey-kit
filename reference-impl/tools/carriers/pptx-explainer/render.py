@@ -1,4 +1,4 @@
-"""pptx-explainer carrier: explainer/1 or explainer/2 content -> 16:9 read-through deck (PPTX).
+"""pptx-explainer carrier: explainer/1 to explainer/5 content -> 16:9 read-through deck (PPTX).
 
 Entry point (called by tools/carriers/build.py):
     render(content: dict, content_dir: Path, out_path: Path) -> None
@@ -88,7 +88,7 @@ class Ctx:
         for kind, val in inline.tokens(text):
             if kind == "text":
                 segs.append((val, {}))
-            elif kind == "bold":
+            elif kind in ("bold", "mark"):   # a deck has no highlighter; a key phrase is bold here
                 segs.append((val, {"bold": True}))
             elif kind == "gloss":
                 segs.append((self.glossary[val]["term"], {"bold": True}))
@@ -717,7 +717,7 @@ def build_pages(prs, c, content_dir, nodes, heading_md, kicker, summary_md, ques
     return len(pages)
 
 
-def build_walkthrough(prs, block, scenarios, si, lang, desc_md=None):
+def build_walkthrough(prs, c, block, scenarios, si, lang, desc_md=None):
     """A `walkthrough` block: one slide per step of every scenario, in reading order. The picture is the step
     as the AssetVault step-player itself drew it (common/walkthrough.snapshots); a choice reads "label → step n",
     since a slide cannot branch. Returns the number of slides added."""
@@ -774,7 +774,7 @@ def build_walkthrough(prs, block, scenarios, si, lang, desc_md=None):
                     name=f"{block['id']}.{sc['id']}.{st['n']}.text")
             q = f"{sc['label']}的第 {st['n']} 步發生什麼"
             L.declare(s, prs, "圖片＋文字（逐步說明的一步）", q)
-            extra = f"圖中呈現：{block['alt']}" + (f"\n說明：{block['caption']}" if block.get("caption") and added == 0 else "")
+            extra = f"圖中呈現：{block['alt']}" + (f"\n說明：{c.plain(block['caption'])}" if block.get("caption") and added == 0 else "")
             L.notes(s, f"圖種：圖片＋文字（逐步說明的一步，圖由互動版的播放器畫出）\n這頁回答：{q}\n{extra}")
             added += 1
     return added
@@ -877,7 +877,7 @@ def render(content, content_dir, out_path):
         for gi, (kind, g) in enumerate(groups):
             first = gi == 0
             if kind == "wt":
-                n_slides += build_walkthrough(prs, g, snaps[g["id"]], si, meta["lang"], summary_md if first else None)
+                n_slides += build_walkthrough(prs, c, g, snaps[g["id"]], si, meta["lang"], summary_md if first else None)
                 continue
             last = gi == len(groups) - 1
             n_slides += build_pages(prs, c, content_dir, g, heading_md if first else heading_md + "（續）",

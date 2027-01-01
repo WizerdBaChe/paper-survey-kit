@@ -125,6 +125,10 @@ Rules:
   status column is spoken, not only printed. This is the `real-device` axis of
   `~/.claude/references/writing-norms/claim-reach.md` §1; the same section names the other axes a
   closing sentence can overreach on (one champion device → `generality`, a fit → `mechanism`).
+- **The finished talk agrees with itself and with the paper.** Before delivery, slides, notes and the
+  paper get one read by `~/.claude/references/writing-norms/self-consistency.md`. Usual places in a
+  talk: a comparison table whose cells come from different samples, two values taken at different
+  operating points, a cost or "better" the cited page never states.
 - **Opening concrete, key point at the close** (user ruling round 7, 2026-09-21, every deck — overturns round 5's
   「Keypoint搬回前面」, itself the reversal of round 4). The opening tells why read · the problem · the move ·
   whether it worked, through the Key points page; the slogan is shown AND spoken on the closing logic-chain /

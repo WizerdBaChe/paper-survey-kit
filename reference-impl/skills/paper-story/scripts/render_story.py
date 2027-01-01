@@ -91,6 +91,7 @@ import sys as _hksys  # machine roots at run time (platform/codemod_roots.py, bu
 from pathlib import Path as _HKPath
 _hksys.path.insert(0, str(_HKPath(__file__).resolve().parents[3] / "hooks" / "_lib"))
 import roots as hkroots  # noqa: E402
+import page_browser  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
@@ -1684,7 +1685,7 @@ def blocks_plain(ex):
 def _measure(path: Path, w, h):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = page_browser.launch(p)
         pg = b.new_page(viewport={"width": w, "height": h})
         pg.goto(path.resolve().as_uri()); pg.wait_for_timeout(700)
         rep = pg.evaluate("() => { if (window.__fitRun) window.__fitRun(); return window.__fitReport ? window.__fitReport() : null }")

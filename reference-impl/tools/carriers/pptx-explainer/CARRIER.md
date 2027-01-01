@@ -1,7 +1,7 @@
 # pptx-explainer — explainer/1 and explainer/2 -> read-through PPTX deck
 
-Version **7** (registry row `pptx-explainer`, `tools/carriers/registry.json`). Consumes `explainer/1` to `explainer/4`
-(`tools/carriers/schema/explainer-<n>.schema.json`; v2 = v1 + the `code` block, v3 = v2 + `walkthrough`, v4 = v3 + glossary `ref`). Output suffix `.pptx`. Reading mode: read-through
+Version **9** (registry row `pptx-explainer`, `tools/carriers/registry.json`). Consumes `explainer/1` to `explainer/5`
+(`tools/carriers/schema/explainer-<n>.schema.json`; v2 = v1 + the `code` block, v3 = v2 + `walkthrough`, v4 = v3 + glossary `ref`, v5 = v4 + the inline key phrase `[[m:words]]`). Output suffix `.pptx`. Reading mode: read-through
 (from the first slide to the last, or presented). Dispatcher: `python -X utf8 tools/carriers/build.py build --carrier pptx-explainer --content <c.json> --out <f.pptx>`.
 
 Consumer of this file: builders and maintainers. Slide text is Traditional Chinese (the content's language);
@@ -60,7 +60,7 @@ vendored type audit's floor keys and must not be renamed.
 
 **Code block fit rule (decision, stated):** the size is FIXED at 14 pt, the body floor, never searched or shrunk; a line longer than the box (about 105 Consolas characters) WRAPS visibly inside it. A block taller than the room left moves whole to a continuation slide, and one taller than a slide is split BY SOURCE LINE (no line is cut; a very long wrapped line stays whole). The estimator is the vendored width model (`_est_w_in`, Latin 0.55 em = Consolas) with the 1.04 safety factor and the vendored 1.3 x line-spacing pitch. The structure gate skips the `[[g:`-marker scan on shapes named `*.code` (a literal marker-like string in code is the author's text).
 
-Inline markup is rendered from `common/inline.py` tokens only: `**bold**` -> bold run; `[[g:id]]` -> the glossary
+Inline markup is rendered from `common/inline.py` tokens only: `**bold**` -> bold run; `[[m:words]]` -> bold run (a deck has no highlighter); `[[g:id]]` -> the glossary
 TERM in bold; `[[r:id]]` -> `〔label〕`; `[[s:id]]` -> the target section's heading. Table cells and titles reach the
 vendored helpers as `**bold**` strings produced FROM tokens (never from the raw text).
 
@@ -92,7 +92,7 @@ breaks is known only to PowerPoint.
 Upstream asset: `<projects>/AssetVault/assets/pattern-template/python/pptx-deck-builder/` (README pitfall table 1-17 +
 layout layer P1-P5). `vendor/` holds BYTE-IDENTICAL copies, never edited here (`deck_layout` imports `deck_builder`
 by module name; `render.py` puts `vendor/` on `sys.path` and refuses to run if either module loads from elsewhere).
-Pulled 2026-10-09; the test `test_vendored_files_match_recorded_sha_and_asset` compares these shas with the files
+Pulled 2026-10-09, `deck_builder.py` again 2026-12-22; the test `test_vendored_files_match_recorded_sha_and_asset` compares these shas with the files
 and with the asset.
 
 Shas are of the LF-normalised bytes (`~/.claude` pins `*.py` to LF and eol-sync rewrites working-tree endings
@@ -100,7 +100,7 @@ after a commit, which is not an edit). The CRLF copies as pulled hashed 93f812ab
 
 | file | sha256 (LF-normalised) |
 |---|---|
-| vendor/deck_builder.py | 35466bfdfda64136fa8002c3bb9825df99291e5ee9aa8b7f67679880ab2a03d1 |
+| vendor/deck_builder.py | c748b5b70d44cf88ab17b5476b3e4647da68ffa9d6b8e8b266467db6a51f8ce0 |
 | vendor/deck_layout.py | 63b63311cbfa6b0ea02684f00b3e1d67d8182444932c844f873d7179037d9bba |
 
 A vendored copy is refreshed by copying the asset again, re-recording both shas here, and bumping the version.
@@ -171,7 +171,7 @@ Run: `python -X utf8 -m unittest discover -s ~/.claude/tools/carriers/pptx-expla
 
 <!-- doc-contract: changelog per=change -->
 
-Version: **7**
+Version: **9**
 
 Change log
 - v1 2026-10-09 — first build: cover, section slides with overflow continuation, takeaways box, glossary / refs /
@@ -200,6 +200,13 @@ Change log
   copied, the row's own `gloss` is kept; derived stores come from the registry's L3 layer. No render code changed.
 - v7 2026-12-22 — `common/termref.py`: a missing term-store reader no longer fails a deck whose glossary has no
   `ref` (see html-explainer v25). No render code changed.
+- v8 2026-12-22 — consumes `explainer/5`: the key phrase `[[m:words]]` is a bold run in text, table cells and
+  callouts. Measured before: v7 printed the raw marker, and with only the shared parser taught it failed with a
+  KeyError, so the bold is this carrier's own rule, not a fallback that came for free. Test `tests/test_mark_deck.py`.
+  A walkthrough's `caption` now reaches the slide notes through the same parser (8320ef2; it was copied raw, and a
+  marker in it failed the structure gate).
+- v9 2026-12-22 — vendored `deck_builder.py` refreshed: only the PowerPoint sample in its head comment changed (a bare
+  `Quit()` closed every deck the user had open; AssetVault v4.4.28). No code changed, the output is the same.
 - 2026-10-09 fix(carriers): close the review findings on stamp, validation and build（改到的段落：Rules of `rules/office-deck-deliverables.md`） — 機械補記（fallback-record 2026-12-20；commit 77fe6f7；來源：該 commit 的訊息與差異）
 - 2026-10-09 fix(carriers): compare vendored copies line-ending-normalised（改到的段落：Provenance） — 機械補記（fallback-record 2026-12-20；commit d5c4c28；來源：該 commit 的訊息與差異）
 
